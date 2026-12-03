@@ -11,11 +11,43 @@ export interface IndianLanguage {
   engGreeting: string;
 }
 
+export type WorkerGender = 'female' | 'male';
+
+export type StaffRole =
+  | 'Housekeeping Staff'
+  | 'Security Guard'
+  | 'Chef / Mess Staff'
+  | 'Maintenance / Electrician'
+  | 'Gardener / Grounds'
+  | 'Other Worker';
+
+export interface WorkerProfile {
+  staffId: string;
+  name: string;
+  gender: WorkerGender;
+  role: StaffRole;
+  preferredLangCode: string;
+  referenceFaceUrl: string;
+  registeredAtIST: string;
+}
+
+export interface ResolvedWorkerSchedule {
+  id: string;
+  wardenCode: string;
+  role: StaffRole;
+  shiftTime: string;
+  assignedZone: string;
+  checkpoints: string[];
+}
+
 export interface TaskItem {
   id: string;
+  scheduleId: string;
   code: string;
   title: string;
   desc: string;
+  shiftTime: string;
+  zone: string;
   tagScanned: boolean;
   photoProof: boolean;
   needsTag: boolean;
@@ -26,40 +58,33 @@ export interface TaskItem {
   proofCapturedAtIST?: string;
 }
 
-export type WorkerGender = 'male' | 'female';
-
-export type StaffRole =
-  | 'Security Guard'
-  | 'Housekeeping'
-  | 'Mess Chef'
-  | 'Mess Helper'
-  | 'Maintenance';
-
-export interface WorkerIdentity {
+export interface AttendanceCheckInLog {
   id: string;
-  uid: string;
-  name: string;
-  gender: WorkerGender;
+  staffId: string;
+  workerName: string;
   role: StaffRole;
-  roleLabel: string;
   assignedZone: string;
-  area: string;
-  shiftTime: string;
-  supervisor: string;
-  buddyName: string;
-  buddyDistance: string;
-  attendancePercent: number;
-  leavesLeft: {
-    paid: number;
-    sick: number;
-  };
-  baseSalary: number;
-  overtimePay: number;
-  festivalBonus: number;
+  dateKeyIST: string;
+  dateLabelIST: string;
+  timeIST: string;
+  lat: number;
+  lng: number;
+  distanceMeters: number;
+  faceSnapshotUrl?: string;
 }
 
-export interface StaffWorkerRecord extends WorkerIdentity {
-  tasks: TaskItem[];
+export interface SubmittedWorkProof {
+  id: string;
+  taskId: string;
+  checkpointTitle: string;
+  staffId: string;
+  workerName: string;
+  role: StaffRole;
+  assignedZone: string;
+  capturedAtIST: string;
+  lat: number;
+  lng: number;
+  imageUrl: string;
 }
 
 export interface GpsLocationState {
@@ -89,25 +114,17 @@ export interface SubtitleState {
   isSpeaking: boolean;
 }
 
-export type AttendanceDayStatus = 'present' | 'absent' | 'leave' | 'off';
-
-export interface AttendanceDay {
-  day: number;
-  status: AttendanceDayStatus;
-  note?: string;
-}
-
 export interface LeaveRequestItem {
   id: string;
   type: 'Paid Leave' | 'Sick Leave';
   dateLabel: string;
   reason: string;
-  status: 'Approved' | 'Requested';
+  status: 'Submitted';
 }
 
 export interface CampusHappening {
   id: string;
-  category: 'VIP Visit' | 'Convocation' | 'Campus Fest' | 'Staff Welfare';
+  category: 'VIP Visit' | 'Convocation' | 'Campus Fest' | 'Staff Welfare' | 'Warden Notice';
   title: string;
   dateTimeIST: string;
   location: string;
@@ -122,7 +139,6 @@ export interface FeedbackEntry {
   rating: number;
   comment: string;
   timestampIST: string;
-  isWorkerSubmitted?: boolean;
 }
 
 export interface VoiceTicket {
@@ -132,4 +148,14 @@ export interface VoiceTicket {
   nativeText: string;
   englishText: string;
   createdAtIST: string;
+}
+
+export interface ReliefRequestLog {
+  id: string;
+  staffId: string;
+  workerName: string;
+  zone: string;
+  requestedAtIST: string;
+  confirmedAtIST?: string;
+  status: 'Requested' | 'Handover Confirmed';
 }

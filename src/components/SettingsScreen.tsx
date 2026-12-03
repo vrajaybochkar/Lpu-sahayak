@@ -1,5 +1,15 @@
-import React from 'react';
-import { Bell, Cloud, CloudOff, Gauge, Languages, Volume2, VolumeX } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  Bell,
+  Cloud,
+  CloudOff,
+  Gauge,
+  Languages,
+  RefreshCw,
+  UserCheck,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { INDIAN_LANGUAGES } from '../data/sahayakData';
 import { useCampus } from '../context/CampusContext';
 import { PWAInstallButton } from './PWAInstallButton';
@@ -12,6 +22,9 @@ const SPEED_OPTIONS = [
 
 export const SettingsScreen: React.FC = () => {
   const {
+    workerProfile,
+    activeAssignedZone,
+    resetWorkerOnboarding,
     currentLang,
     selectLanguage,
     speechSpeed,
@@ -24,15 +37,17 @@ export const SettingsScreen: React.FC = () => {
     speak,
   } = useCampus();
 
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
+
   return (
     <div className="flex flex-col gap-4 pb-28">
-      {/* 11 Indian Languages Selector */}
+      {/* Indian Languages Selector */}
       <section className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-3 shadow-xs">
         <div className="flex items-center gap-2">
           <Languages className="w-5 h-5 text-light-primary" />
           <div>
             <h2 className="font-title text-sm font-bold text-light-on-surface">
-              Voice Language (11 Indian Languages)
+              Voice Language ({INDIAN_LANGUAGES.length} Languages)
             </h2>
             <p className="font-label text-[11px] text-light-on-surface-variant">
               Default: Hindi (hi-IN) · Automatic fallback enabled
@@ -171,6 +186,73 @@ export const SettingsScreen: React.FC = () => {
           <PWAInstallButton />
         </div>
       </section>
+
+      {/* Enrolled Worker Profile & Switch Account */}
+      {workerProfile && (
+        <section className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-3 shadow-xs">
+          <div className="flex items-center gap-3">
+            {workerProfile.referenceFaceUrl ? (
+              <img
+                src={workerProfile.referenceFaceUrl}
+                alt={workerProfile.name}
+                className="w-12 h-12 rounded-full object-cover border-2 border-lpu-orange shrink-0"
+              />
+            ) : (
+              <div className="w-12 h-12 rounded-full bg-apricot-mist text-light-primary flex items-center justify-center shrink-0">
+                <UserCheck className="w-5 h-5" />
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-bold text-light-primary uppercase">
+                Enrolled Device Profile · {workerProfile.staffId}
+              </p>
+              <p className="font-title text-sm font-extrabold text-light-on-surface truncate">
+                {workerProfile.name}
+              </p>
+              <p className="font-body text-xs text-light-on-surface-variant truncate">
+                {workerProfile.role} · {activeAssignedZone || 'Assigned by Warden'}
+              </p>
+            </div>
+          </div>
+
+          {!confirmReset ? (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="min-h-[44px] w-full px-4 rounded-xl bg-light-error-container text-light-on-error-container font-label text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RefreshCw className="w-4 h-4" />
+              <span>Reset / Switch Worker</span>
+            </button>
+          ) : (
+            <div className="rounded-xl bg-light-error-container/70 border border-light-error/30 p-3 flex flex-col gap-2">
+              <p className="font-body text-xs font-semibold text-light-on-error-container">
+                Clear {workerProfile.name}&apos;s enrollment from this device and open Worker
+                Registration?
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="min-h-[38px] rounded-xl bg-white border border-light-outline-variant font-label text-xs font-bold text-light-on-surface cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmReset(false);
+                    resetWorkerOnboarding();
+                  }}
+                  className="min-h-[38px] rounded-xl bg-light-error text-white font-label text-xs font-bold cursor-pointer"
+                >
+                  Confirm Switch
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
     </div>
   );
 };

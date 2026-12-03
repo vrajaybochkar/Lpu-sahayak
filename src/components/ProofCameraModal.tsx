@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Camera, CheckCircle2, ImagePlus, RotateCcw, X } from 'lucide-react';
 import { formatFullISTStamp } from '../data/sahayakData';
-import { GpsLocationState, StaffWorkerRecord, TaskItem } from '../types/sahayak';
+import { GpsLocationState, TaskItem, WorkerProfile } from '../types/sahayak';
 
 interface ProofCameraModalProps {
   task: TaskItem;
-  worker: StaffWorkerRecord;
+  worker: WorkerProfile;
   gpsState: GpsLocationState;
   onClose: () => void;
   onSubmitProof: (imageUrl: string, capturedAtIST: string) => void;
@@ -15,7 +15,7 @@ function burnWatermarkOnCanvas(params: {
   source: HTMLVideoElement | HTMLImageElement;
   sourceWidth: number;
   sourceHeight: number;
-  worker: StaffWorkerRecord;
+  worker: WorkerProfile;
   task: TaskItem;
   gpsState: GpsLocationState;
   capturedAtIST: string;
@@ -37,8 +37,8 @@ function burnWatermarkOnCanvas(params: {
 
   // Tamper-proof Geo-Time Watermark badge in bottom-right corner
   const lines = [
-    `${worker.uid} · ${worker.name}`,
-    `${task.code} · ${worker.assignedZone}`,
+    `${worker.staffId} · ${worker.name}`,
+    `${task.code} · ${task.zone || 'LPU Campus'}`,
     `${capturedAtIST}`,
     `GPS: ${gpsState.lat.toFixed(4)}° N, ${gpsState.lng.toFixed(4)}° E`,
   ];
@@ -291,7 +291,7 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
               {/* Live Geo-Time Preview HUD */}
               <div className="pointer-events-none absolute bottom-2 left-2 right-2 rounded-xl bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-mono text-white flex flex-col gap-0.5 border border-lpu-orange/40">
                 <span className="font-bold text-orange-300 truncate">
-                  {worker.uid} · {worker.name}
+                  {worker.staffId} · {worker.name}
                 </span>
                 <span className="truncate">
                   {gpsState.lat.toFixed(4)}° N, {gpsState.lng.toFixed(4)}° E · {liveIST}

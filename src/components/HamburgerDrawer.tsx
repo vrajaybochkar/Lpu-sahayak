@@ -2,6 +2,7 @@ import React from 'react';
 import {
   CheckCircle2,
   ChevronRight,
+  Clock,
   LogOut,
   MessageSquareHeart,
   Settings,
@@ -14,13 +15,14 @@ export const HamburgerDrawer: React.FC = () => {
   const {
     isMenuDrawerOpen,
     setIsMenuDrawerOpen,
-    worker,
-    attendanceTimeIST,
+    workerProfile,
+    activeAssignedZone,
+    todayCheckIn,
     openDrawerRoute,
     logout,
   } = useCampus();
 
-  if (!isMenuDrawerOpen) return null;
+  if (!isMenuDrawerOpen || !workerProfile) return null;
 
   return (
     <div
@@ -35,10 +37,12 @@ export const HamburgerDrawer: React.FC = () => {
       <div className="w-full max-w-[430px] h-full flex">
         <aside className="w-[300px] max-w-[85%] h-full bg-white shadow-2xl flex flex-col justify-between border-r border-light-outline-variant">
           <div>
-            {/* Worker Identity Header */}
+            {/* Enrolled Worker Identity Header */}
             <div className="bg-light-inverse-surface text-light-inverse-on-surface p-5 flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="font-mono text-xs font-bold text-lpu-orange">{worker.id}</span>
+                <span className="font-mono text-xs font-bold text-lpu-orange">
+                  {workerProfile.staffId}
+                </span>
                 <button
                   type="button"
                   onClick={() => setIsMenuDrawerOpen(false)}
@@ -48,16 +52,34 @@ export const HamburgerDrawer: React.FC = () => {
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <div>
-                <p className="font-title text-lg font-extrabold leading-tight">{worker.name}</p>
-                <p className="font-label text-xs text-dark-on-surface-variant">
-                  {worker.roleLabel} · {worker.area}
-                </p>
+              <div className="flex items-center gap-3">
+                {workerProfile.referenceFaceUrl && (
+                  <img
+                    src={workerProfile.referenceFaceUrl}
+                    alt={workerProfile.name}
+                    className="w-11 h-11 rounded-full object-cover border-2 border-lpu-orange shrink-0"
+                  />
+                )}
+                <div className="min-w-0">
+                  <p className="font-title text-base font-extrabold leading-tight truncate">
+                    {workerProfile.name}
+                  </p>
+                  <p className="font-label text-xs text-dark-on-surface-variant truncate">
+                    {workerProfile.role} · {activeAssignedZone || 'Assigned by Warden'}
+                  </p>
+                </div>
               </div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
-                <CheckCircle2 className="w-4 h-4 shrink-0" />
-                <span>Attendance Marked · {attendanceTimeIST || 'Verified'}</span>
-              </div>
+              {todayCheckIn ? (
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Checked In · {todayCheckIn.timeIST}</span>
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+                  <Clock className="w-4 h-4 shrink-0" />
+                  <span>Daily Check-In Pending</span>
+                </div>
+              )}
             </div>
 
             {/* Dedicated Sub-Screen Routes */}
@@ -107,7 +129,7 @@ export const HamburgerDrawer: React.FC = () => {
               className="min-h-[48px] w-full px-4 rounded-xl bg-light-error-container text-light-on-error-container font-label text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Logout</span>
+              <span>Daily Check-In / Lock</span>
             </button>
           </div>
         </aside>

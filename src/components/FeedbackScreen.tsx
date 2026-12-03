@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Mic, Send, Star, Volume2 } from 'lucide-react';
+import { MessageSquareHeart, Mic, Send, Star, Volume2 } from 'lucide-react';
 import { useCampus } from '../context/CampusContext';
 import { RecognitionHandle, isSpeechRecognitionSupported, startSpeechRecognition } from '../utils/speech';
 
@@ -9,6 +9,13 @@ export const FeedbackScreen: React.FC = () => {
   const [comment, setComment] = useState<string>('');
   const [isListening, setIsListening] = useState<boolean>(false);
   const recognitionRef = useRef<RecognitionHandle | null>(null);
+
+  const avgRating =
+    feedbackEntries.length > 0
+      ? (
+          feedbackEntries.reduce((sum, item) => sum + item.rating, 0) / feedbackEntries.length
+        ).toFixed(1)
+      : '—';
 
   const handleVoiceInput = () => {
     if (isListening) {
@@ -40,22 +47,33 @@ export const FeedbackScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-4 pb-28">
-      {/* Overall Rating Summary */}
+      {/* Live Feedback Summary */}
       <section className="bg-white border border-light-outline-variant rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xs">
         <div>
           <p className="font-label text-xs font-bold text-light-primary uppercase">
-            Performance Rating
+            Shift Feedback Log
           </p>
           <p className="font-display text-3xl font-extrabold text-light-on-surface tabular-nums mt-0.5">
-            4.9 / 5.0
+            {feedbackEntries.length > 0 ? `${avgRating} / 5.0` : 'Day 1'}
           </p>
           <p className="font-body text-xs text-light-on-surface-variant">
-            24 Supervisor Inspections This Quarter
+            {feedbackEntries.length === 0
+              ? 'No feedback entries submitted yet'
+              : `${feedbackEntries.length} recorded ${
+                  feedbackEntries.length === 1 ? 'entry' : 'entries'
+                }`}
           </p>
         </div>
         <div className="flex items-center gap-0.5 text-lpu-orange">
           {[1, 2, 3, 4, 5].map((n) => (
-            <Star key={n} className="w-5 h-5 fill-current" />
+            <Star
+              key={n}
+              className={`w-5 h-5 ${
+                feedbackEntries.length > 0 && n <= Math.round(Number(avgRating))
+                  ? 'fill-current'
+                  : 'text-slate-300'
+              }`}
+            />
           ))}
         </div>
       </section>
@@ -119,37 +137,47 @@ export const FeedbackScreen: React.FC = () => {
         </form>
       </section>
 
-      {/* Supervisor Appreciation Remarks */}
+      {/* Recorded Feedback Entries */}
       <section className="flex flex-col gap-2.5">
         <h2 className="font-title text-sm font-bold text-light-on-surface px-1">
-          Appreciation &amp; Remarks
+          Recorded Remarks ({feedbackEntries.length})
         </h2>
-        {feedbackEntries.map((item) => (
-          <article
-            key={item.id}
-            className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-1.5 shadow-xs"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="font-title text-sm font-bold text-light-on-surface">{item.from}</p>
-                <p className="font-label text-[11px] text-light-on-surface-variant">
-                  {item.role} · {item.timestampIST}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => speak(item.comment, item.comment, currentLang.bcp47)}
-                aria-label="Hear remark aloud"
-                className="w-9 h-9 rounded-full bg-apricot-mist text-light-primary flex items-center justify-center shrink-0 cursor-pointer"
-              >
-                <Volume2 className="w-4 h-4" />
-              </button>
-            </div>
-            <p className="font-body text-xs text-light-on-surface leading-relaxed">
-              {item.comment}
+
+        {feedbackEntries.length === 0 ? (
+          <div className="bg-white border border-dashed border-light-outline-variant rounded-2xl p-5 text-center flex flex-col items-center gap-2">
+            <MessageSquareHeart className="w-6 h-6 text-lpu-orange" />
+            <p className="font-body text-xs text-light-on-surface-variant">
+              No feedback or supervisor remarks logged yet.
             </p>
-          </article>
-        ))}
+          </div>
+        ) : (
+          feedbackEntries.map((item) => (
+            <article
+              key={item.id}
+              className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-1.5 shadow-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-title text-sm font-bold text-light-on-surface">{item.from}</p>
+                  <p className="font-label text-[11px] text-light-on-surface-variant">
+                    {item.role} · {item.timestampIST}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => speak(item.comment, item.comment, currentLang.bcp47)}
+                  aria-label="Hear remark aloud"
+                  className="w-9 h-9 rounded-full bg-apricot-mist text-light-primary flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <Volume2 className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="font-body text-xs text-light-on-surface leading-relaxed">
+                {item.comment}
+              </p>
+            </article>
+          ))
+        )}
       </section>
     </div>
   );

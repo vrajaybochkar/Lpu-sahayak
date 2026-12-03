@@ -14,37 +14,22 @@ import {
 } from 'lucide-react';
 import { useCampus } from '../context/CampusContext';
 import { formatFullISTStamp } from '../data/sahayakData';
-import { StaffWorkerRecord, WorkerGender } from '../types/sahayak';
-import { analyzeLiveCameraFaceGender } from '../utils/faceGender';
-
-const FALLBACK_GENDER_CYCLE_KEY = 'lpu_sahayak_fallback_gender';
-
-function getNextFallbackGender(): WorkerGender {
-  try {
-    const prev = sessionStorage.getItem(FALLBACK_GENDER_CYCLE_KEY);
-    const next: WorkerGender = prev === 'male' ? 'female' : 'male';
-    sessionStorage.setItem(FALLBACK_GENDER_CYCLE_KEY, next);
-    return next;
-  } catch {
-    return 'male';
-  }
-}
 
 export const BiometricLoginScreen: React.FC = () => {
   const {
+    workerProfile,
+    activeAssignedZone,
     gpsState,
     insideCampus,
     toggleInsideCampus,
     refreshLiveGps,
-    matchWorkerByGender,
     completeBiometricLogin,
   } = useCampus();
 
   const [liveISTStamp, setLiveISTStamp] = useState<string>(() => formatFullISTStamp());
   const [scanState, setScanState] = useState<'idle' | 'scanning' | 'matched'>('idle');
-  const [matchedPreview, setMatchedPreview] = useState<StaffWorkerRecord | null>(null);
-  const [detectedLabel, setDetectedLabel] = useState<string>('');
   const [cameraActive, setCameraActive] = useState(false);
+  const [mapInteractive, setMapInteractive] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -64,7 +49,6 @@ export const BiometricLoginScreen: React.FC = () => {
     };
   }, []);
 
-  // Immediately stop camera & cancel scanning if GPS verification is lost
   useEffect(() => {
     if (!insideCampus) {
       if (streamRef.current) {
@@ -73,8 +57,6 @@ export const BiometricLoginScreen: React.FC = () => {
       }
       setCameraActive(false);
       setScanState('idle');
-      setMatchedPreview(null);
-      setDetectedLabel('');
     }
   }, [insideCampus]);
 
@@ -122,38 +104,42 @@ export const BiometricLoginScreen: React.FC = () => {
   };
 
   const handleFaceScan = async () => {
-    if (!insideCampus || scanState === 'scanning') return;
+    if (!insideCampus || scanState === 'scanning' || !workerProfile) return;
 
     setScanState('scanning');
-    setMatchedPreview(null);
-    setDetectedLabel('');
 
     if (!cameraActive) {
       await startCameraStream();
     }
 
-    const fallbackGender = getNextFallbackGender();
-    const analysis = await analyzeLiveCameraFaceGender(videoRef.current, fallbackGender);
-    const matched = matchWorkerByGender(analysis.gender);
-
-    setMatchedPreview(matched);
-    setDetectedLabel(
-      `${analysis.gender === 'male' ? 'Male' : 'Female'} · ${
-        analysis.source === 'camera-landmarks' ? 'Live Camera Match' : 'Biometric Match'
-      }`
-    );
-    setScanState('matched');
+    let snapshotUrl: string | undefined;
+    const video = videoRef.current;
+    if (video && video.readyState >= 2 && video.videoWidth > 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 240;
+      canvas.height = 240;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, 240, 240);
+        snapshotUrl = canvas.toDataURL('image/jpeg', 0.82);
+      }
+    }
 
     window.setTimeout(() => {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      }
-      setCameraActive(false);
-      setScanState('idle');
-      completeBiometricLogin(matched);
-    }, 850);
+      setScanState('matched');
+      window.setTimeout(() => {
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach((t) => t.stop());
+          streamRef.current = null;
+        }
+        setCameraActive(false);
+        setScanState('idle');
+        completeBiometricLogin(snapshotUrl);
+      }, 650);
+    }, 650);
   };
+
+  if (!workerProfile) return null;
 
   const mapEmbedUrl = `https://maps.google.com/maps?q=${gpsState.lat.toFixed(6)},${gpsState.lng.toFixed(
     6
@@ -161,25 +147,51 @@ export const BiometricLoginScreen: React.FC = () => {
 
   return (
     <div className="min-h-screen flex flex-col gap-4 p-5 pb-28 bg-[#F8FAFC]">
-      {/* Minimal App Brand Header + Live IST Clock */}
-      <header className="flex flex-col items-center gap-2 pt-1">
-        <div className="flex items-center justify-center gap-2.5">
+      {/* App Header + Live IST Clock */}
+      <header className="flex flex-col gap-2.5 pt-1">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-lpu-orange text-light-on-primary-container flex items-center justify-center shrink-0">
             <GraduationCap className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="font-title text-lg font-extrabold text-light-on-surface leading-tight">
+          <div className="min-w-0">
+            <h1 className="font-title text-lg font-extrabold text-light-on-surface leading-tight truncate">
               LPU Sahayak
             </h1>
-            <p className="font-label text-xs font-semibold text-light-on-surface-variant">
-              Biometric Attendance
+            <p className="font-label text-xs font-semibold text-light-on-surface-variant truncate">
+              Daily Biometric Check-In
             </p>
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-light-outline-variant font-mono text-[11px] font-bold text-light-on-surface tabular-nums shadow-2xs">
-          <Clock className="w-3.5 h-3.5 text-lpu-orange shrink-0" />
-          <span>{liveISTStamp}</span>
+        {/* Enrolled Worker Identity Card (Pre-bound from localStorage) */}
+        <div className="bg-white border border-light-outline-variant rounded-2xl p-3 flex items-center justify-between gap-3 shadow-2xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            {workerProfile.referenceFaceUrl && (
+              <img
+                src={workerProfile.referenceFaceUrl}
+                alt={workerProfile.name}
+                className="w-11 h-11 rounded-full object-cover border-2 border-lpu-orange shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <p className="font-mono text-[11px] font-bold text-light-primary truncate">
+                {workerProfile.staffId} · {workerProfile.role}
+              </p>
+              <p className="font-title text-sm font-extrabold text-light-on-surface truncate">
+                {workerProfile.name}
+              </p>
+              <p className="font-label text-[11px] text-light-on-surface-variant truncate">
+                {activeAssignedZone
+                  ? `Hostel / Zone: ${activeAssignedZone}`
+                  : 'Hostel / Mess assigned by Warden'}
+              </p>
+            </div>
+          </div>
+
+          <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-light-surface-container font-mono text-[10px] font-bold text-light-on-surface tabular-nums shrink-0">
+            <Clock className="w-3 h-3 text-lpu-orange shrink-0" />
+            <span>{liveISTStamp.split(',')[1]?.trim() || liveISTStamp}</span>
+          </div>
         </div>
       </header>
 
@@ -233,14 +245,31 @@ export const BiometricLoginScreen: React.FC = () => {
           </div>
 
           {/* Compact Google Maps Embed Centered on Live Coordinates */}
-          <div className="relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container">
+          <div
+            onMouseLeave={() => setMapInteractive(false)}
+            className="relative rounded-xl overflow-hidden border border-light-outline-variant bg-light-surface-container"
+          >
             <iframe
               title="LPU Campus Live GPS Map"
               src={mapEmbedUrl}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              className="w-full h-36 border-0 block"
+              className={`w-full h-36 border-0 block ${
+                mapInteractive ? 'pointer-events-auto' : 'pointer-events-none'
+              }`}
             />
+            {!mapInteractive && (
+              <button
+                type="button"
+                onClick={() => setMapInteractive(true)}
+                aria-label="Tap to pan or zoom map"
+                className="absolute inset-x-0 top-0 h-36 bg-transparent flex items-end justify-end p-2 cursor-pointer"
+              >
+                <span className="px-2 py-0.5 rounded-full bg-slate-900/75 text-white font-label text-[10px] font-bold">
+                  Tap to Pan/Zoom Map
+                </span>
+              </button>
+            )}
             <div className="px-2.5 py-1.5 bg-white/95 border-t border-light-outline-variant flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
               <span className="inline-flex items-center gap-1 font-bold text-light-on-surface truncate">
                 <MapPin className="w-3.5 h-3.5 text-lpu-orange shrink-0" />
@@ -301,10 +330,10 @@ export const BiometricLoginScreen: React.FC = () => {
                 {!insideCampus
                   ? 'GPS LOCKED'
                   : scanState === 'scanning'
-                  ? 'ANALYZING FACE...'
-                  : scanState === 'matched' && matchedPreview
-                  ? `${matchedPreview.uid} · MATCHED`
-                  : 'READY · FACE & EYE'}
+                  ? 'VERIFYING FACE...'
+                  : scanState === 'matched'
+                  ? `${workerProfile.staffId} · VERIFIED`
+                  : 'READY · FACE CHECK-IN'}
               </span>
             </div>
           </div>
@@ -334,22 +363,22 @@ export const BiometricLoginScreen: React.FC = () => {
               {!insideCampus
                 ? 'Scanning Not Allowed'
                 : scanState === 'scanning'
-                ? 'चेहरा और आँखें जांची जा रही हैं...'
-                : scanState === 'matched' && matchedPreview
-                ? `${matchedPreview.uid} · ${matchedPreview.name}`
-                : 'Look at Camera to Log In'}
+                ? 'चेहरा सत्यापित किया जा रहा है...'
+                : scanState === 'matched'
+                ? `${workerProfile.staffId} · ${workerProfile.name}`
+                : `Welcome Back, ${workerProfile.name}`}
             </h2>
             <p className="font-body text-xs text-light-on-surface-variant mt-1">
               {!insideCampus
-                ? 'Verify campus GPS first to unlock face & eye scanning.'
-                : scanState === 'matched' && matchedPreview
-                ? `${matchedPreview.role} · ${detectedLabel} · Opening Duty...`
-                : 'Gender-aware biometric match across 115 LPU staff records'}
+                ? 'Verify campus GPS first to unlock daily face check-in.'
+                : scanState === 'matched'
+                ? 'Attendance marked · Opening Today’s Duty...'
+                : 'Verify your face against your registered biometric profile'}
             </p>
           </div>
         </section>
 
-        {/* Single Primary CTA (Strictly disabled unless GPS is verified) */}
+        {/* Single Primary CTA */}
         <button
           type="button"
           onClick={handleFaceScan}
@@ -365,7 +394,7 @@ export const BiometricLoginScreen: React.FC = () => {
             {!insideCampus
               ? 'GPS Required to Scan'
               : scanState === 'scanning'
-              ? 'Scanning Face...'
+              ? 'Verifying Face...'
               : 'Scan Face & Mark Attendance'}
           </span>
         </button>

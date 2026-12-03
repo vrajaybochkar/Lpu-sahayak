@@ -9,6 +9,7 @@ import {
   Menu,
 } from 'lucide-react';
 import { CampusProvider, useCampus } from './context/CampusContext';
+import { OnboardingScreen } from './components/OnboardingScreen';
 import { BiometricLoginScreen } from './components/BiometricLoginScreen';
 import { DutyTabScreen } from './components/DutyTabScreen';
 import { AttendanceTabScreen } from './components/AttendanceTabScreen';
@@ -41,6 +42,7 @@ const BOTTOM_TABS: Array<{ id: BottomTab; label: string; icon: React.ReactNode }
 
 const MobileAppShell: React.FC = () => {
   const {
+    workerProfile,
     isLoggedIn,
     activeView,
     setBottomTab,
@@ -58,11 +60,13 @@ const MobileAppShell: React.FC = () => {
       <div className="max-w-[430px] mx-auto min-h-screen bg-[#F8FAFC] shadow-xl relative flex flex-col">
         <PushNotificationBanner />
 
-        {!isLoggedIn ? (
+        {!workerProfile ? (
+          <OnboardingScreen />
+        ) : !isLoggedIn ? (
           <BiometricLoginScreen />
         ) : (
           <>
-            {/* Top Mobile App Header: ☰ (or ← Back) + Current Screen Title + 🔔 */}
+            {/* Top Mobile App Header: ☰ (or ← Back) + Title + 🔔 */}
             <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-light-outline-variant px-3.5 py-2.5 flex items-center justify-between gap-2">
               {isDrawerSubScreen ? (
                 <button
@@ -85,7 +89,7 @@ const MobileAppShell: React.FC = () => {
                 </button>
               )}
 
-              <h1 className="font-title text-base font-extrabold text-light-on-surface truncate text-center">
+              <h1 className="font-title text-base font-extrabold text-light-on-surface truncate text-center flex-1">
                 {VIEW_TITLES[activeView]}
               </h1>
 
@@ -105,7 +109,7 @@ const MobileAppShell: React.FC = () => {
             </header>
 
             {/* Isolated Single-Purpose Screen Body */}
-            <main className="flex-1 min-h-0 p-4 pb-28 overflow-y-auto">
+            <main className="flex-1 p-4 pb-28">
               {activeView === 'duty' && <DutyTabScreen />}
               {activeView === 'attendance' && <AttendanceTabScreen />}
               {activeView === 'salary' && <SalaryTabScreen />}
@@ -115,7 +119,7 @@ const MobileAppShell: React.FC = () => {
               {activeView === 'settings' && <SettingsScreen />}
             </main>
 
-            {/* Fixed Bottom Navigation Bar (Visible on the 4 Main Tabs) */}
+            {/* Fixed Bottom Navigation Bar */}
             {!isDrawerSubScreen && (
               <nav
                 aria-label="Bottom navigation"

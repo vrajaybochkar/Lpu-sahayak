@@ -8,23 +8,15 @@ import {
   buildPersonalizedWorkerGreeting,
   buildProofCompletedSpeech,
   calculateDistanceMeters,
-  createInitialAttendanceCalendar,
-  createInitialFeedbackEntries,
-  createInitialHappenings,
-  createInitialLeaveRequests,
-  createInitialSupervisorAlerts,
+  assignRandomDutyForRole,
   formatFullISTStamp,
+  formatISTDateLabel,
   formatISTTime,
+  getISTDateKey,
 } from '../data/sahayakData';
 import {
-  FEMALE_WORKERS_POOL,
-  MALE_WORKERS_POOL,
-  STAFF_WORKERS_DATABASE,
-  getWorkerByUid,
-} from '../data/workersDatabase';
-import {
   AppView,
-  AttendanceDay,
+  AttendanceCheckInLog,
   BottomTab,
   CampusHappening,
   DrawerRoute,
@@ -32,40 +24,61 @@ import {
   GpsLocationState,
   IndianLanguage,
   LeaveRequestItem,
-  StaffWorkerRecord,
+  ReliefRequestLog,
+  ResolvedWorkerSchedule,
+  SubmittedWorkProof,
   SubtitleState,
   SupervisorAlert,
   TaskItem,
   VoiceTicket,
-  WorkerGender,
+  WorkerProfile,
 } from '../types/sahayak';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { playNotificationChime, speakWithWebSpeech } from '../utils/speech';
 
-const SESSION_WORKER_KEY = 'lpu_sahayak_active_worker_uid';
-const SESSION_ATTENDANCE_TIME_KEY = 'lpu_sahayak_attendance_ist';
-const SESSION_MALE_CURSOR_KEY = 'lpu_sahayak_male_cursor';
-const SESSION_FEMALE_CURSOR_KEY = 'lpu_sahayak_female_cursor';
+const LS_WORKER_PROFILE = 'sahayak_worker_profile';
+const LS_ACTIVE_DUTY = 'sahayak_active_duty';
+const LS_ATTENDANCE_LOGS = 'sahayak_attendance_logs';
+const LS_SUBMITTED_PROOFS = 'sahayak_submitted_proofs';
+const LS_TASK_STATES = 'sahayak_task_states';
+const LS_LEAVE_REQUESTS = 'sahayak_leave_requests';
+const LS_FEEDBACK_ENTRIES = 'sahayak_feedback_entries';
+const LS_HAPPENINGS = 'sahayak_happenings';
+const LS_RELIEF_LOGS = 'sahayak_relief_logs';
+const LS_ALERTS = 'sahayak_supervisor_alerts';
 
-function readCursor(key: string): number {
+interface PersistedTaskState {
+  tagScanned: boolean;
+  photoProof: boolean;
+  done: boolean;
+  proofImageUrl?: string;
+  proofCapturedAtIST?: string;
+}
+
+function readJsonFromStorage<T>(key: string, fallback: T): T {
   try {
-    const raw = sessionStorage.getItem(key);
-    const parsed = raw ? Number.parseInt(raw, 10) : 0;
-    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+    const raw = localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
   } catch {
-    return 0;
+    return fallback;
   }
 }
 
-function writeSessionValue(key: string, value: string): void {
+function writeJsonToStorage<T>(key: string, value: T): void {
   try {
-    sessionStorage.setItem(key, value);
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore storage errors
+    // ignore quota errors
   }
 }
 
 interface CampusContextValue {
+  // Onboarding & Worker Profile
+  workerProfile: WorkerProfile | null;
+  registerWorkerProfile: (profile: Omit<WorkerProfile, 'registeredAtIST'>) => void;
+  resetWorkerOnboarding: () => void;
+
   // Navigation State (Strict 1-Job-Per-Screen Isolation)
   isLoggedIn: boolean;
   activeView: AppView;
@@ -78,16 +91,20 @@ interface CampusContextValue {
   isNotifDrawerOpen: boolean;
   setIsNotifDrawerOpen: (open: boolean) => void;
 
-  // Worker Identity, Gender-Aware Biometric Login & Live GPS
-  worker: StaffWorkerRecord;
+  // Live GPS & Daily Check-In
   gpsState: GpsLocationState;
   insideCampus: boolean;
   toggleInsideCampus: () => void;
   refreshLiveGps: () => void;
-  attendanceTimeIST: string;
-  matchWorkerByGender: (gender: WorkerGender) => StaffWorkerRecord;
-  completeBiometricLogin: (matchedWorker?: StaffWorkerRecord) => void;
+  attendanceLogs: AttendanceCheckInLog[];
+  todayCheckIn: AttendanceCheckInLog | null;
+  completeBiometricLogin: (liveSnapshotUrl?: string) => void;
   logout: () => void;
+
+  // Auto-Resolved Schedule Linked to Warden-Issued Code
+  workerSchedule: ResolvedWorkerSchedule | null;
+  activeAssignedZone: string | null;
+  submittedProofs: SubmittedWorkProof[];
 
   // Voice, Language & App Settings
   currentLang: IndianLanguage;
@@ -118,8 +135,7 @@ interface CampusContextValue {
     languageCode: string;
   }) => VoiceTicket;
 
-  // Tab 2: Attendance & Leaves
-  attendanceDays: AttendanceDay[];
+  // Tab 2: Leaves
   paidLeaveBalance: number;
   sickLeaveBalance: number;
   leaveRequests: LeaveRequestItem[];
@@ -130,9 +146,8 @@ interface CampusContextValue {
   toggleHappeningAck: (id: string) => void;
 
   // Drawer 1: Shift Handover & Relief
-  reliefRequested: boolean;
-  reliefHandoverConfirmed: boolean;
-  reliefEtaText: string;
+  reliefLogs: ReliefRequestLog[];
+  activeRelief: ReliefRequestLog | null;
   requestRelief: () => void;
   confirmHandover: () => void;
 
@@ -155,34 +170,62 @@ const CampusContext = createContext<CampusContextValue | null>(null);
 export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const browserOnline = useOnlineStatus();
 
-  const initialStoredWorker = useMemo(() => {
-    try {
-      const uid = sessionStorage.getItem(SESSION_WORKER_KEY);
-      return getWorkerByUid(uid) || STAFF_WORKERS_DATABASE[0];
-    } catch {
-      return STAFF_WORKERS_DATABASE[0];
-    }
-  }, []);
+  const [workerProfile, setWorkerProfile] = useState<WorkerProfile | null>(() =>
+    readJsonFromStorage<WorkerProfile | null>(LS_WORKER_PROFILE, null)
+  );
+  const [workerSchedule, setWorkerSchedule] = useState<ResolvedWorkerSchedule | null>(() => {
+    const storedProfile = readJsonFromStorage<WorkerProfile | null>(LS_WORKER_PROFILE, null);
+    if (!storedProfile) return null;
+    const storedDuty = readJsonFromStorage<ResolvedWorkerSchedule | null>(LS_ACTIVE_DUTY, null);
+    if (storedDuty && storedDuty.role === storedProfile.role) return storedDuty;
+    return assignRandomDutyForRole(storedProfile.staffId, storedProfile.role);
+  });
+  const [attendanceLogs, setAttendanceLogs] = useState<AttendanceCheckInLog[]>(() =>
+    readJsonFromStorage<AttendanceCheckInLog[]>(LS_ATTENDANCE_LOGS, [])
+  );
+  const [submittedProofs, setSubmittedProofs] = useState<SubmittedWorkProof[]>(() =>
+    readJsonFromStorage<SubmittedWorkProof[]>(LS_SUBMITTED_PROOFS, [])
+  );
+  const [taskStates, setTaskStates] = useState<Record<string, PersistedTaskState>>(() =>
+    readJsonFromStorage<Record<string, PersistedTaskState>>(LS_TASK_STATES, {})
+  );
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequestItem[]>(() =>
+    readJsonFromStorage<LeaveRequestItem[]>(LS_LEAVE_REQUESTS, [])
+  );
+  const [feedbackEntries, setFeedbackEntries] = useState<FeedbackEntry[]>(() =>
+    readJsonFromStorage<FeedbackEntry[]>(LS_FEEDBACK_ENTRIES, [])
+  );
+  const [happenings, setHappenings] = useState<CampusHappening[]>(() =>
+    readJsonFromStorage<CampusHappening[]>(LS_HAPPENINGS, [])
+  );
+  const [reliefLogs, setReliefLogs] = useState<ReliefRequestLog[]>(() =>
+    readJsonFromStorage<ReliefRequestLog[]>(LS_RELIEF_LOGS, [])
+  );
+  const [alerts, setAlerts] = useState<SupervisorAlert[]>(() =>
+    readJsonFromStorage<SupervisorAlert[]>(LS_ALERTS, [])
+  );
 
-  const initialAttendanceTime = useMemo(() => {
-    try {
-      return sessionStorage.getItem(SESSION_ATTENDANCE_TIME_KEY) || '';
-    } catch {
-      return '';
-    }
-  }, []);
+  const todayKeyIST = getISTDateKey();
+  const todayCheckIn = useMemo(() => {
+    if (!workerProfile) return null;
+    return (
+      attendanceLogs.find(
+        (log) =>
+          log.staffId.trim().toLowerCase() === workerProfile.staffId.trim().toLowerCase() &&
+          log.dateKeyIST === todayKeyIST
+      ) || null
+    );
+  }, [attendanceLogs, todayKeyIST, workerProfile]);
 
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(false);
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
+    if (!workerProfile) return false;
+    return Boolean(todayCheckIn);
+  });
+
   const [activeView, setActiveView] = useState<AppView>('duty');
   const [lastBottomTab, setLastBottomTab] = useState<BottomTab>('duty');
   const [isMenuDrawerOpen, setIsMenuDrawerOpen] = useState<boolean>(false);
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState<boolean>(false);
-
-  const [worker, setWorker] = useState<StaffWorkerRecord>(initialStoredWorker);
-  const [attendanceTimeIST, setAttendanceTimeIST] = useState<string>(initialAttendanceTime);
-
-  const maleCursorRef = useRef<number>(readCursor(SESSION_MALE_CURSOR_KEY));
-  const femaleCursorRef = useRef<number>(readCursor(SESSION_FEMALE_CURSOR_KEY));
 
   // Real Live GPS + Geofence Verification
   const [demoOverrideMode, setDemoOverrideMode] = useState<'none' | 'inside' | 'outside'>('none');
@@ -204,7 +247,17 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const insideCampus = gpsState.verified;
 
-  const [currentLang, setCurrentLang] = useState<IndianLanguage>(INDIAN_LANGUAGES[0]);
+  const initialLang = useMemo(() => {
+    if (workerProfile) {
+      return (
+        INDIAN_LANGUAGES.find((l) => l.code === workerProfile.preferredLangCode) ||
+        INDIAN_LANGUAGES[0]
+      );
+    }
+    return INDIAN_LANGUAGES[0];
+  }, [workerProfile]);
+
+  const [currentLang, setCurrentLang] = useState<IndianLanguage>(initialLang);
   const [speechSpeed, setSpeechSpeed] = useState<number>(0.96);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [manualOffline, setManualOffline] = useState<boolean>(false);
@@ -212,44 +265,17 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const isOffline = manualOffline || !browserOnline;
 
   const [subtitle, setSubtitle] = useState<SubtitleState>(() => ({
-    nativeText: `नमस्ते ${initialStoredWorker.name} जी! आज आपकी ड्यूटी ${initialStoredWorker.assignedZone} पर है।`,
-    englishText: `Namaste ${initialStoredWorker.name}! Today your duty is at ${initialStoredWorker.assignedZone}.`,
-    langBcp47: 'hi-IN',
+    nativeText: workerProfile
+      ? `नमस्ते ${workerProfile.name} जी! LPU Sahayak में आपका स्वागत है।`
+      : 'LPU Sahayak में आपका स्वागत है। कृपया अपना पंजीकरण पूरा करें।',
+    englishText: workerProfile
+      ? `Namaste ${workerProfile.name}! Welcome to LPU Sahayak.`
+      : 'Welcome to LPU Sahayak. Please complete one-time worker registration.',
+    langBcp47: initialLang.bcp47,
     isSpeaking: false,
   }));
 
-  const [tasks, setTasks] = useState<TaskItem[]>(() => initialStoredWorker.tasks);
-  const [nextTicketId, setNextTicketId] = useState<number>(412);
-
-  // Tab 2: Attendance & Leaves
-  const [attendanceDays] = useState<AttendanceDay[]>(() => createInitialAttendanceCalendar());
-  const [paidLeaveBalance, setPaidLeaveBalance] = useState<number>(
-    initialStoredWorker.leavesLeft.paid
-  );
-  const [sickLeaveBalance, setSickLeaveBalance] = useState<number>(
-    initialStoredWorker.leavesLeft.sick
-  );
-  const [leaveRequests, setLeaveRequests] = useState<LeaveRequestItem[]>(() =>
-    createInitialLeaveRequests()
-  );
-
-  // Tab 4: Happenings
-  const [happenings, setHappenings] = useState<CampusHappening[]>(() => createInitialHappenings());
-
-  // Drawer 1: Shift Relief
-  const [reliefRequested, setReliefRequested] = useState<boolean>(false);
-  const [reliefHandoverConfirmed, setReliefHandoverConfirmed] = useState<boolean>(false);
-  const [reliefEtaText, setReliefEtaText] = useState<string>(
-    `${initialStoredWorker.buddyName} · ${initialStoredWorker.buddyDistance}`
-  );
-
-  // Drawer 2: Feedback
-  const [feedbackEntries, setFeedbackEntries] = useState<FeedbackEntry[]>(() =>
-    createInitialFeedbackEntries()
-  );
-
-  // Supervisor Push Notifications
-  const [alerts, setAlerts] = useState<SupervisorAlert[]>(() => createInitialSupervisorAlerts());
+  const [nextTicketId, setNextTicketId] = useState<number>(101);
   const [activeToastAlert, setActiveToastAlert] = useState<SupervisorAlert | null>(null);
   const [templateCursor, setTemplateCursor] = useState<number>(0);
   const toastTimerRef = useRef<number | null>(null);
@@ -265,6 +291,39 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       }
     };
   }, []);
+
+  // Persist collections to localStorage
+  useEffect(() => {
+    writeJsonToStorage(LS_ATTENDANCE_LOGS, attendanceLogs);
+  }, [attendanceLogs]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_SUBMITTED_PROOFS, submittedProofs);
+  }, [submittedProofs]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_TASK_STATES, taskStates);
+  }, [taskStates]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_LEAVE_REQUESTS, leaveRequests);
+  }, [leaveRequests]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_FEEDBACK_ENTRIES, feedbackEntries);
+  }, [feedbackEntries]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_HAPPENINGS, happenings);
+  }, [happenings]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_RELIEF_LOGS, reliefLogs);
+  }, [reliefLogs]);
+
+  useEffect(() => {
+    writeJsonToStorage(LS_ALERTS, alerts);
+  }, [alerts]);
 
   const applyLiveCoordinates = useCallback((lat: number, lng: number, accuracy: number | null) => {
     if (demoOverrideRef.current !== 'none') return;
@@ -315,7 +374,6 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }, [applyFallbackCoordinates, applyLiveCoordinates]);
 
-  // Watch live GPS coordinates on mount
   useEffect(() => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       applyFallbackCoordinates('unavailable');
@@ -336,9 +394,7 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       (pos) => {
         applyLiveCoordinates(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy);
       },
-      () => {
-        // Keep current fallback or previous coords silently
-      },
+      () => {},
       { enableHighAccuracy: true, maximumAge: 15000 }
     );
 
@@ -367,6 +423,111 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     },
     [currentLang.bcp47, speechSpeed]
   );
+
+  // Automatically resolve the worker's assigned shift, hostel/mess zone, and checkpoints from their Warden-Issued Code + Role
+  useEffect(() => {
+    if (workerSchedule) {
+      writeJsonToStorage(LS_ACTIVE_DUTY, workerSchedule);
+    }
+  }, [workerSchedule]);
+
+  const activeAssignedZone = workerSchedule?.assignedZone || null;
+
+  // Derive live duty checkpoints from the worker's resolved schedule
+  const tasks = useMemo<TaskItem[]>(() => {
+    if (!workerSchedule) return [];
+    return workerSchedule.checkpoints.map((cp, cpIdx) => {
+      const id = `${workerSchedule.id}-cp-${cpIdx}`;
+      const persisted = taskStates[id];
+      return {
+        id,
+        scheduleId: workerSchedule.id,
+        code: `${workerSchedule.assignedZone.toUpperCase()} · #${cpIdx + 1}`,
+        title: cp,
+        desc: `Shift: ${workerSchedule.shiftTime} · Code: ${workerSchedule.wardenCode}`,
+        shiftTime: workerSchedule.shiftTime,
+        zone: workerSchedule.assignedZone,
+        tagScanned: persisted?.tagScanned ?? false,
+        photoProof: persisted?.photoProof ?? false,
+        needsTag: true,
+        needsPhoto: true,
+        done: persisted?.done ?? false,
+        btn: 'Mark Checkpoint Done',
+        proofImageUrl: persisted?.proofImageUrl,
+        proofCapturedAtIST: persisted?.proofCapturedAtIST,
+      };
+    });
+  }, [taskStates, workerSchedule]);
+
+  const registerWorkerProfile = useCallback(
+    (input: Omit<WorkerProfile, 'registeredAtIST'>) => {
+      const nowIST = formatFullISTStamp();
+      const profile: WorkerProfile = {
+        ...input,
+        staffId: input.staffId.trim().toUpperCase(),
+        name: input.name.trim(),
+        registeredAtIST: nowIST,
+      };
+      setWorkerProfile(profile);
+      writeJsonToStorage(LS_WORKER_PROFILE, profile);
+
+      const chosenLang =
+        INDIAN_LANGUAGES.find((l) => l.code === profile.preferredLangCode) || INDIAN_LANGUAGES[0];
+      setCurrentLang(chosenLang);
+
+      const assignedDuty = assignRandomDutyForRole(profile.staffId, profile.role);
+      setWorkerSchedule(assignedDuty);
+      writeJsonToStorage(LS_ACTIVE_DUTY, assignedDuty);
+
+      // Record Day-1 enrollment check-in when inside campus GPS
+      if (gpsState.verified) {
+        const logEntry: AttendanceCheckInLog = {
+          id: `att-${Date.now()}`,
+          staffId: profile.staffId,
+          workerName: profile.name,
+          role: profile.role,
+          assignedZone: assignedDuty.assignedZone,
+          dateKeyIST: getISTDateKey(),
+          dateLabelIST: formatISTDateLabel(),
+          timeIST: nowIST,
+          lat: gpsState.lat,
+          lng: gpsState.lng,
+          distanceMeters: gpsState.distanceMeters,
+          faceSnapshotUrl: profile.referenceFaceUrl,
+        };
+        setAttendanceLogs((prev) => [logEntry, ...prev]);
+      }
+
+      // Immediately open Today's Duty dashboard with their random role-matched duty ready
+      setIsLoggedIn(true);
+      setActiveView('duty');
+      setLastBottomTab('duty');
+
+      const greeting = buildPersonalizedWorkerGreeting(
+        { ...profile, assignedZone: assignedDuty.assignedZone },
+        chosenLang.code,
+        nowIST
+      );
+      speak(greeting.nativeText, greeting.englishText, chosenLang.bcp47);
+    },
+    [gpsState.distanceMeters, gpsState.lat, gpsState.lng, gpsState.verified, speak]
+  );
+
+  const resetWorkerOnboarding = useCallback(() => {
+    try {
+      localStorage.removeItem(LS_WORKER_PROFILE);
+      localStorage.removeItem(LS_ACTIVE_DUTY);
+    } catch {
+      // ignore
+    }
+    setWorkerProfile(null);
+    setWorkerSchedule(null);
+    setIsLoggedIn(false);
+    setIsMenuDrawerOpen(false);
+    setIsNotifDrawerOpen(false);
+    setActiveView('duty');
+    setLastBottomTab('duty');
+  }, []);
 
   const setBottomTab = useCallback((tab: BottomTab) => {
     setLastBottomTab(tab);
@@ -427,60 +588,52 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
   }, [currentLang.bcp47, insideCampus, speak]);
 
-  const matchWorkerByGender = useCallback((gender: WorkerGender): StaffWorkerRecord => {
-    let selected: StaffWorkerRecord;
-    if (gender === 'male') {
-      const idx = maleCursorRef.current % MALE_WORKERS_POOL.length;
-      selected = MALE_WORKERS_POOL[idx];
-      const next = (idx + 1) % MALE_WORKERS_POOL.length;
-      maleCursorRef.current = next;
-      writeSessionValue(SESSION_MALE_CURSOR_KEY, String(next));
-    } else {
-      const idx = femaleCursorRef.current % FEMALE_WORKERS_POOL.length;
-      selected = FEMALE_WORKERS_POOL[idx];
-      const next = (idx + 1) % FEMALE_WORKERS_POOL.length;
-      femaleCursorRef.current = next;
-      writeSessionValue(SESSION_FEMALE_CURSOR_KEY, String(next));
-    }
-
-    setWorker(selected);
-    setTasks(selected.tasks);
-    setPaidLeaveBalance(selected.leavesLeft.paid);
-    setSickLeaveBalance(selected.leavesLeft.sick);
-    setReliefRequested(false);
-    setReliefHandoverConfirmed(false);
-    setReliefEtaText(`${selected.buddyName} · ${selected.buddyDistance}`);
-    writeSessionValue(SESSION_WORKER_KEY, selected.uid);
-
-    return selected;
-  }, []);
-
   const completeBiometricLogin = useCallback(
-    (matchedWorker?: StaffWorkerRecord) => {
-      if (!insideCampus) return;
-      const activeWorker = matchedWorker || worker;
+    (liveSnapshotUrl?: string) => {
+      if (!insideCampus || !workerProfile) return;
       const timeIST = formatFullISTStamp();
+      const dateKey = getISTDateKey();
+      const dateLabel = formatISTDateLabel();
 
-      setWorker(activeWorker);
-      setTasks(activeWorker.tasks);
-      setPaidLeaveBalance(activeWorker.leavesLeft.paid);
-      setSickLeaveBalance(activeWorker.leavesLeft.sick);
-      setReliefRequested(false);
-      setReliefHandoverConfirmed(false);
-      setReliefEtaText(`${activeWorker.buddyName} · ${activeWorker.buddyDistance}`);
+      const existingToday = attendanceLogs.find(
+        (l) =>
+          l.staffId.trim().toLowerCase() === workerProfile.staffId.trim().toLowerCase() &&
+          l.dateKeyIST === dateKey
+      );
 
-      setAttendanceTimeIST(timeIST);
-      writeSessionValue(SESSION_WORKER_KEY, activeWorker.uid);
-      writeSessionValue(SESSION_ATTENDANCE_TIME_KEY, timeIST);
+      // Assign a fresh random duty as per the worker's role upon every login
+      const assignedDuty = assignRandomDutyForRole(workerProfile.staffId, workerProfile.role);
+      setWorkerSchedule(assignedDuty);
+      writeJsonToStorage(LS_ACTIVE_DUTY, assignedDuty);
+
+      const locationLabel = assignedDuty.assignedZone;
+
+      if (!existingToday) {
+        const newLog: AttendanceCheckInLog = {
+          id: `att-${Date.now()}`,
+          staffId: workerProfile.staffId,
+          workerName: workerProfile.name,
+          role: workerProfile.role,
+          assignedZone: locationLabel,
+          dateKeyIST: dateKey,
+          dateLabelIST: dateLabel,
+          timeIST,
+          lat: gpsState.lat,
+          lng: gpsState.lng,
+          distanceMeters: gpsState.distanceMeters,
+          faceSnapshotUrl: liveSnapshotUrl || workerProfile.referenceFaceUrl,
+        };
+        setAttendanceLogs((prev) => [newLog, ...prev]);
+      }
 
       setAlerts((prev) => [
         {
           id: `checkin-${Date.now()}`,
-          title: `Biometric Check-In · ${activeWorker.uid}`,
-          englishText: `${activeWorker.name} (${activeWorker.role}) marked present at ${activeWorker.assignedZone} (${gpsState.distanceMeters}m from LPU Main Gate).`,
+          title: `Daily Check-In · ${workerProfile.staffId}`,
+          englishText: `${workerProfile.name} (${workerProfile.role}) checked in for duty at ${locationLabel} (${gpsState.distanceMeters}m from Main Gate).`,
           translations: {
-            hi: `${activeWorker.name} जी (${activeWorker.uid}) की उपस्थिति ${activeWorker.assignedZone} पर दर्ज हुई।`,
-            pa: `${activeWorker.name} ਜੀ (${activeWorker.uid}) ਦੀ ਹਾਜ਼ਰੀ ${activeWorker.assignedZone} ਵਿੱਚ ਦਰਜ ਹੋਈ।`,
+            hi: `${workerProfile.name} जी (${workerProfile.staffId}) की दैनिक उपस्थिति दर्ज हो गई है। आज का कार्य क्षेत्र ${locationLabel} है।`,
+            pa: `${workerProfile.name} ਜੀ (${workerProfile.staffId}) ਦੀ ਹਾਜ਼ਰੀ ਦਰਜ ਹੋ ਗਈ ਹੈ। ਅੱਜ ਦੀ ਡਿਊਟੀ ${locationLabel} ਵਿੱਚ ਹੈ।`,
           },
           timestampIST: timeIST,
           read: true,
@@ -492,10 +645,24 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setActiveView('duty');
       setLastBottomTab('duty');
 
-      const greeting = buildPersonalizedWorkerGreeting(activeWorker, currentLang.code, timeIST);
+      const greeting = buildPersonalizedWorkerGreeting(
+        { ...workerProfile, assignedZone: locationLabel },
+        currentLang.code,
+        timeIST
+      );
       speak(greeting.nativeText, greeting.englishText, currentLang.bcp47);
     },
-    [currentLang.bcp47, currentLang.code, gpsState.distanceMeters, insideCampus, speak, worker]
+    [
+      attendanceLogs,
+      currentLang.bcp47,
+      currentLang.code,
+      gpsState.distanceMeters,
+      gpsState.lat,
+      gpsState.lng,
+      insideCampus,
+      speak,
+      workerProfile,
+    ]
   );
 
   const logout = useCallback(() => {
@@ -511,9 +678,14 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     (code: string) => {
       const found = INDIAN_LANGUAGES.find((l) => l.code === code) || INDIAN_LANGUAGES[0];
       setCurrentLang(found);
+      if (workerProfile) {
+        const updated = { ...workerProfile, preferredLangCode: found.code };
+        setWorkerProfile(updated);
+        writeJsonToStorage(LS_WORKER_PROFILE, updated);
+      }
       speak(found.greeting, found.engGreeting, found.bcp47);
     },
-    [speak]
+    [speak, workerProfile]
   );
 
   const toggleOfflineMode = useCallback(() => {
@@ -543,19 +715,40 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       const markDone = mode === 'photo' && Boolean(payload?.completeDuty);
 
-      setTasks((prev) =>
-        prev.map((t, i) => {
-          if (i !== taskIdx) return t;
-          return {
-            ...t,
-            tagScanned: mode === 'tag' || markDone ? true : t.tagScanned,
-            photoProof: mode === 'photo' ? true : t.photoProof,
-            proofImageUrl: payload?.imageUrl || t.proofImageUrl,
-            proofCapturedAtIST: payload?.capturedAtIST || t.proofCapturedAtIST,
-            done: markDone ? true : t.done,
-          };
-        })
-      );
+      setTaskStates((prev) => {
+        const existing = prev[target.id] || {
+          tagScanned: false,
+          photoProof: false,
+          done: false,
+        };
+        return {
+          ...prev,
+          [target.id]: {
+            tagScanned: mode === 'tag' || markDone ? true : existing.tagScanned,
+            photoProof: mode === 'photo' ? true : existing.photoProof,
+            done: markDone ? true : existing.done,
+            proofImageUrl: payload?.imageUrl || existing.proofImageUrl,
+            proofCapturedAtIST: payload?.capturedAtIST || existing.proofCapturedAtIST,
+          },
+        };
+      });
+
+      if (mode === 'photo' && payload?.imageUrl && workerProfile) {
+        const proofRecord: SubmittedWorkProof = {
+          id: `proof-${Date.now()}`,
+          taskId: target.id,
+          checkpointTitle: target.title,
+          staffId: workerProfile.staffId,
+          workerName: workerProfile.name,
+          role: workerProfile.role,
+          assignedZone: target.zone || activeAssignedZone || 'LPU Campus',
+          capturedAtIST: payload.capturedAtIST || formatFullISTStamp(),
+          lat: gpsState.lat,
+          lng: gpsState.lng,
+          imageUrl: payload.imageUrl,
+        };
+        setSubmittedProofs((prev) => [proofRecord, ...prev]);
+      }
 
       if (markDone && isOffline) {
         setOfflineQueueCount((c) => c + 1);
@@ -572,7 +765,17 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         );
       }
     },
-    [currentLang.bcp47, currentLang.code, isOffline, speak, tasks]
+    [
+      activeAssignedZone,
+      currentLang.bcp47,
+      currentLang.code,
+      gpsState.lat,
+      gpsState.lng,
+      isOffline,
+      speak,
+      tasks,
+      workerProfile,
+    ]
   );
 
   const toggleTaskDone = useCallback(
@@ -581,7 +784,21 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       if (!target || (target.needsTag && !target.tagScanned)) return;
 
       const nextDone = !target.done;
-      setTasks((prev) => prev.map((t, i) => (i === taskIdx ? { ...t, done: nextDone } : t)));
+      setTaskStates((prev) => {
+        const existing = prev[target.id] || {
+          tagScanned: target.tagScanned,
+          photoProof: target.photoProof,
+          done: target.done,
+        };
+        return {
+          ...prev,
+          [target.id]: {
+            ...existing,
+            done: nextDone,
+          },
+        };
+      });
+
       if (isOffline) {
         setOfflineQueueCount((c) => c + 1);
       }
@@ -620,7 +837,7 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       };
       speak(
         `टिकट #${id} दर्ज हो गया। सुपरवाइजर को भेज दिया गया है।`,
-        `Ticket #${id} logged & sent to Supervisor.`,
+        `Ticket #${id} logged for supervisor review.`,
         languageCode
       );
       return ticket;
@@ -628,28 +845,29 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     [nextTicketId, speak]
   );
 
+  // Day-1 clean leave balance derived strictly from real submitted leaves
+  const paidUsed = leaveRequests.filter((l) => l.type === 'Paid Leave').length;
+  const sickUsed = leaveRequests.filter((l) => l.type === 'Sick Leave').length;
+  const paidLeaveBalance = Math.max(0, 12 - paidUsed);
+  const sickLeaveBalance = Math.max(0, 6 - sickUsed);
+
   const requestVoiceLeave = useCallback(
     (type: 'Paid Leave' | 'Sick Leave', reason: string) => {
       const newReq: LeaveRequestItem = {
         id: `lv-${Date.now()}`,
         type,
-        dateLabel: `Tomorrow · ${reason}`,
-        reason: `Submitted via Voice (${formatFullISTStamp()})`,
-        status: 'Requested',
+        dateLabel: `Requested · ${formatISTDateLabel()}`,
+        reason: `${reason} (${formatFullISTStamp()})`,
+        status: 'Submitted',
       };
       setLeaveRequests((prev) => [newReq, ...prev]);
-      if (type === 'Paid Leave') {
-        setPaidLeaveBalance((b) => Math.max(0, b - 1));
-      } else {
-        setSickLeaveBalance((b) => Math.max(0, b - 1));
-      }
       speak(
         `आपकी ${type === 'Paid Leave' ? 'पेड लीव' : 'सिक लीव'} का अनुरोध दर्ज हो गया है।`,
-        `${type} request submitted to ${worker.supervisor}.`,
+        `${type} request submitted.`,
         currentLang.bcp47
       );
     },
-    [currentLang.bcp47, speak, worker.supervisor]
+    [currentLang.bcp47, speak]
   );
 
   const toggleHappeningAck = useCallback((id: string) => {
@@ -658,36 +876,51 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     );
   }, []);
 
+  const activeRelief = reliefLogs[0] || null;
+
   const requestRelief = useCallback(() => {
-    setReliefRequested(true);
-    setReliefEtaText(`${worker.buddyName} Dispatched · Arriving in 3 mins`);
+    if (!workerProfile) return;
+    const zoneLabel = activeAssignedZone || 'LPU Campus';
+    const entry: ReliefRequestLog = {
+      id: `rel-${Date.now()}`,
+      staffId: workerProfile.staffId,
+      workerName: workerProfile.name,
+      zone: zoneLabel,
+      requestedAtIST: formatFullISTStamp(),
+      status: 'Requested',
+    };
+    setReliefLogs((prev) => [entry, ...prev]);
     speak(
-      `रिलीफ अनुरोध भेज दिया गया है। ${worker.buddyName} 3 मिनट में आ रहे हैं।`,
-      `Relief requested. ${worker.buddyName} is on the way (ETA 3 mins).`,
+      'शिफ्ट रिलीफ अनुरोध दर्ज हो गया है।',
+      `Shift relief request logged for ${zoneLabel}.`,
       currentLang.bcp47
     );
-  }, [currentLang.bcp47, speak, worker.buddyName]);
+  }, [activeAssignedZone, currentLang.bcp47, speak, workerProfile]);
 
   const confirmHandover = useCallback(() => {
-    setReliefHandoverConfirmed(true);
-    setReliefEtaText(`Handover Completed with ${worker.buddyName} · ${formatISTTime()}`);
+    const nowIST = formatFullISTStamp();
+    setReliefLogs((prev) =>
+      prev.map((item, idx) =>
+        idx === 0 ? { ...item, status: 'Handover Confirmed', confirmedAtIST: nowIST } : item
+      )
+    );
     speak(
       'शिफ्ट हैंडओवर सफलतापूर्वक पूरा हो गया।',
-      `Shift handover confirmed with ${worker.buddyName}.`,
+      'Shift handover confirmed.',
       currentLang.bcp47
     );
-  }, [currentLang.bcp47, speak, worker.buddyName]);
+  }, [currentLang.bcp47, speak]);
 
   const submitWorkerFeedback = useCallback(
     (rating: number, comment: string) => {
+      if (!workerProfile) return;
       const entry: FeedbackEntry = {
         id: `fb-${Date.now()}`,
-        from: worker.name,
-        role: `${worker.id} · ${worker.roleLabel}`,
+        from: workerProfile.name,
+        role: `${workerProfile.staffId} · ${workerProfile.role}`,
         rating,
         comment,
         timestampIST: formatFullISTStamp(),
-        isWorkerSubmitted: true,
       };
       setFeedbackEntries((prev) => [entry, ...prev]);
       speak(
@@ -696,7 +929,7 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         currentLang.bcp47
       );
     },
-    [currentLang.bcp47, speak, worker.id, worker.name, worker.roleLabel]
+    [currentLang.bcp47, speak, workerProfile]
   );
 
   const replayAlertVoice = useCallback(
@@ -735,19 +968,14 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setActiveToastAlert(newAlert);
     setIsNotifDrawerOpen(false);
 
-    if (soundEnabled) {
-      playNotificationChime();
-    }
-
+    if (soundEnabled) playNotificationChime();
     const nativeText =
       template.translations[currentLang.code] || template.translations.hi || template.englishText;
     window.setTimeout(() => {
       speak(nativeText, template.englishText, currentLang.bcp47);
     }, 220);
 
-    if (toastTimerRef.current !== null) {
-      window.clearTimeout(toastTimerRef.current);
-    }
+    if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => {
       setActiveToastAlert(null);
       toastTimerRef.current = null;
@@ -762,6 +990,9 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const value = useMemo<CampusContextValue>(
     () => ({
+      workerProfile,
+      registerWorkerProfile,
+      resetWorkerOnboarding,
       isLoggedIn,
       activeView,
       lastBottomTab,
@@ -772,15 +1003,17 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setIsMenuDrawerOpen,
       isNotifDrawerOpen,
       setIsNotifDrawerOpen,
-      worker,
       gpsState,
       insideCampus,
       toggleInsideCampus,
       refreshLiveGps,
-      attendanceTimeIST,
-      matchWorkerByGender,
+      attendanceLogs,
+      todayCheckIn,
       completeBiometricLogin,
       logout,
+      workerSchedule,
+      activeAssignedZone,
+      submittedProofs,
       currentLang,
       selectLanguage,
       speechSpeed,
@@ -797,16 +1030,14 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       verifyTaskProof,
       toggleTaskDone,
       submitBolkeSikayat,
-      attendanceDays,
       paidLeaveBalance,
       sickLeaveBalance,
       leaveRequests,
       requestVoiceLeave,
       happenings,
       toggleHappeningAck,
-      reliefRequested,
-      reliefHandoverConfirmed,
-      reliefEtaText,
+      reliefLogs,
+      activeRelief,
       requestRelief,
       confirmHandover,
       feedbackEntries,
@@ -820,11 +1051,12 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       markAllAlertsRead,
     }),
     [
+      activeAssignedZone,
+      activeRelief,
       activeToastAlert,
       activeView,
       alerts,
-      attendanceDays,
-      attendanceTimeIST,
+      attendanceLogs,
       browserOnline,
       completeBiometricLogin,
       confirmHandover,
@@ -843,17 +1075,16 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       leaveRequests,
       logout,
       markAllAlertsRead,
-      matchWorkerByGender,
       offlineQueueCount,
       openDrawerRoute,
       paidLeaveBalance,
       refreshLiveGps,
-      reliefEtaText,
-      reliefHandoverConfirmed,
-      reliefRequested,
+      registerWorkerProfile,
+      reliefLogs,
       replayAlertVoice,
       requestRelief,
       requestVoiceLeave,
+      resetWorkerOnboarding,
       selectLanguage,
       setBottomTab,
       sickLeaveBalance,
@@ -862,8 +1093,10 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       speechSpeed,
       submitBolkeSikayat,
       submitWorkerFeedback,
+      submittedProofs,
       subtitle,
       tasks,
+      todayCheckIn,
       toggleHappeningAck,
       toggleInsideCampus,
       toggleOfflineMode,
@@ -871,7 +1104,8 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       triggerPushAlert,
       unreadAlertCount,
       verifyTaskProof,
-      worker,
+      workerProfile,
+      workerSchedule,
     ]
   );
 

@@ -72,7 +72,15 @@ export const NotificationDrawer: React.FC = () => {
 
         {/* Chronological Alert Log */}
         <div className="flex flex-col gap-2.5 overflow-y-auto pr-0.5">
-          {alerts.map((alert) => {
+          {alerts.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-light-outline-variant bg-light-surface-container-low p-5 text-center">
+              <p className="font-body text-xs text-light-on-surface-variant">
+                No supervisor alerts or broadcasts yet. Tap &ldquo;Test Push Alert&rdquo; above to
+                preview voice alerts.
+              </p>
+            </div>
+          ) : (
+            alerts.map((alert) => {
             const nativeLine =
               alert.translations[currentLang.code] || alert.translations.hi || alert.englishText;
             return (
@@ -113,9 +121,10 @@ export const NotificationDrawer: React.FC = () => {
                     <span>Listen</span>
                   </button>
                 </div>
-              </article>
-            );
-          })}
+                </article>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

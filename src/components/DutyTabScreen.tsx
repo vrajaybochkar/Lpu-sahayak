@@ -6,10 +6,13 @@ import {
   CheckCircle2,
   Clock,
   Image as ImageIcon,
+  LocateFixed,
+  LocateOff,
   Lock,
   LockOpen,
   Mic,
   Nfc,
+  RefreshCw,
   Send,
   Speech,
   Volume2,
@@ -23,9 +26,13 @@ import { ProofCameraModal } from './ProofCameraModal';
 
 export const DutyTabScreen: React.FC = () => {
   const {
-    worker,
+    workerProfile,
+    workerSchedule,
+    activeAssignedZone,
     gpsState,
     insideCampus,
+    refreshLiveGps,
+    toggleInsideCampus,
     currentLang,
     tasks,
     verifyTaskProof,
@@ -42,8 +49,8 @@ export const DutyTabScreen: React.FC = () => {
   const [isListening, setIsListening] = useState(false);
   const [recognitionMsg, setRecognitionMsg] = useState<string | null>(null);
   const [customIssueText, setCustomIssueText] = useState('');
-  const [lastQuery, setLastQuery] = useState('"BH-4 ke teesre maale par paani leak ho raha hai"');
-  const [lastReply, setLastReply] = useState('Ticket #409 logged & sent to Supervisor.');
+  const [lastQuery, setLastQuery] = useState('"अपनी समस्या बोलकर बताएं"');
+  const [lastReply, setLastReply] = useState('Speak or type an issue to send to your Hostel Warden.');
 
   const recognitionRef = useRef<RecognitionHandle | null>(null);
 
@@ -54,10 +61,15 @@ export const DutyTabScreen: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
+  if (!workerProfile) return null;
+
+  const primaryShiftTime = workerSchedule?.shiftTime || '06:00 AM - 02:00 PM IST';
+  const primaryZone = activeAssignedZone || 'LPU Campus';
+
   const handleSpeakDuty = () => {
     speak(
-      `नमस्ते ${worker.name} जी, आज आपकी ड्यूटी ${worker.area} में ${worker.shiftTime} तक है।`,
-      `Namaste ${worker.name}, today your duty is at ${worker.area} (${worker.shiftTime}).`,
+      `नमस्ते ${workerProfile.name} जी, आज आपकी ड्यूटी ${primaryZone} में ${primaryShiftTime} तक है। कुल ${tasks.length} कार्य निर्धारित हैं।`,
+      `Namaste ${workerProfile.name}, today your duty is at ${primaryZone} (${primaryShiftTime}) with ${tasks.length} checkpoints.`,
       currentLang.bcp47
     );
   };
@@ -66,10 +78,10 @@ export const DutyTabScreen: React.FC = () => {
     setDrawerOpen((prev) => {
       const next = !prev;
       if (next) {
-        const msg = `नमस्ते ${worker.name} जी! अपनी समस्या बोलकर बताएं।`;
-        setLastQuery('"आज मेरी ड्यूटी कहाँ लगी है?"');
-        setLastReply(`Today: ${worker.area} (${worker.shiftTime}).`);
-        speak(msg, `Namaste ${worker.name}! Speak your issue aloud.`, currentLang.bcp47);
+        const msg = `नमस्ते ${workerProfile.name} जी! अपनी समस्या बोलकर बताएं।`;
+        setLastQuery(`"${workerProfile.role} · ${primaryZone}"`);
+        setLastReply(`Active Shift: ${primaryShiftTime}`);
+        speak(msg, `Namaste ${workerProfile.name}! Speak your issue aloud.`, currentLang.bcp47);
       } else {
         recognitionRef.current?.stop();
         setIsListening(false);
@@ -104,7 +116,7 @@ export const DutyTabScreen: React.FC = () => {
           languageCode: currentLang.bcp47,
         });
         setLastQuery(`"${transcript}" [${currentLang.native}]`);
-        setLastReply(`Ticket #${ticket.id} sent to Supervisor.`);
+        setLastReply(`Ticket #${ticket.id} sent to Hostel Warden.`);
       },
       (err) => {
         setIsListening(false);
@@ -116,37 +128,6 @@ export const DutyTabScreen: React.FC = () => {
     );
   };
 
-  const handlePresetReport = (lang: 'bengali' | 'telugu' | 'punjabi') => {
-    if (lang === 'bengali') {
-      const t = submitBolkeSikayat({
-        nativeText: 'BH-4 এর ৩য় তলায় জল লিক হচ্ছে',
-        englishText: 'Water leak on BH-4 3rd floor.',
-        languageName: 'Bengali',
-        languageCode: 'bn-IN',
-      });
-      setLastQuery('"BH-4 এর ৩য় তলায় জল লিক হচ্ছে" [Bengali]');
-      setLastReply(`Ticket #${t.id} sent to Supervisor.`);
-    } else if (lang === 'telugu') {
-      const t = submitBolkeSikayat({
-        nativeText: 'మెయిన్ గేట్ క్యూ పొడవుగా ఉంది',
-        englishText: 'Long queue at Main Gate 1.',
-        languageName: 'Telugu',
-        languageCode: 'te-IN',
-      });
-      setLastQuery('"మెయిన్ గేట్ క్యూ పొడవుగా ఉంది" [Telugu]');
-      setLastReply(`Ticket #${t.id} sent to Supervisor.`);
-    } else {
-      const t = submitBolkeSikayat({
-        nativeText: 'BH-4 ਦੀ ਤੀਜੀ ਮੰਜ਼ਿਲ ਤੇ ਪਾਣੀ ਲੀਕ ਹੋ ਰਿਹਾ ਹੈ',
-        englishText: 'Water leak on BH-4 3rd floor.',
-        languageName: 'Punjabi',
-        languageCode: 'pa-IN',
-      });
-      setLastQuery('"BH-4 ਦੀ ਤੀਜੀ ਮੰਜ਼ਿਲ ਤੇ ਪਾਣੀ ਲੀਕ ਹੋ ਰਿਹਾ ਹੈ" [Punjabi]');
-      setLastReply(`Ticket #${t.id} sent to Supervisor.`);
-    }
-  };
-
   const handleSubmitCustomIssue = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = customIssueText.trim();
@@ -154,11 +135,11 @@ export const DutyTabScreen: React.FC = () => {
     const t = submitBolkeSikayat({
       nativeText: trimmed,
       englishText: trimmed,
-      languageName: currentLang.name.replace(' (Default)', ''),
+      languageName: currentLang.name,
       languageCode: currentLang.bcp47,
     });
     setLastQuery(`"${trimmed}" [${currentLang.native}]`);
-    setLastReply(`Ticket #${t.id} sent to Supervisor.`);
+    setLastReply(`Ticket #${t.id} sent to Hostel Warden.`);
     setCustomIssueText('');
   };
 
@@ -168,23 +149,41 @@ export const DutyTabScreen: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-3.5 pb-44">
-      {/* Live IST Duty Summary Card */}
+      {/* Registered Worker Profile & Warden Shift Summary Card */}
       <section
         aria-label="Live IST duty shift"
         className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-2.5 shadow-xs"
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <p className="font-mono text-xs font-bold text-light-primary tabular-nums">
-              {worker.id} · {worker.name}
-            </p>
-            <h2 className="font-headline text-lg font-extrabold text-light-on-surface leading-tight mt-0.5">
-              {worker.area}
-            </h2>
-            <p className="font-mono text-xs text-light-on-surface-variant tabular-nums mt-1">
-              {worker.shiftTime}
-            </p>
+          <div className="flex items-start gap-3 min-w-0">
+            {workerProfile.referenceFaceUrl && (
+              <img
+                src={workerProfile.referenceFaceUrl}
+                alt={workerProfile.name}
+                className="w-11 h-11 rounded-full object-cover border-2 border-lpu-orange shrink-0"
+              />
+            )}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="font-mono text-xs font-bold text-light-primary tabular-nums">
+                  {workerProfile.staffId}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-apricot-mist border border-lpu-orange/40 font-label text-[11px] font-bold text-light-on-surface">
+                  {workerProfile.role}
+                </span>
+              </div>
+              <h2 className="font-headline text-lg font-extrabold text-light-on-surface leading-tight mt-0.5 truncate">
+                {workerProfile.name}
+              </h2>
+              <p className="font-label text-xs font-semibold text-light-on-surface-variant truncate">
+                Zone: {primaryZone}
+              </p>
+              <p className="font-mono text-xs text-light-on-surface-variant tabular-nums mt-0.5">
+                {primaryShiftTime}
+              </p>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={handleSpeakDuty}
@@ -200,142 +199,193 @@ export const DutyTabScreen: React.FC = () => {
             <Clock className="w-3.5 h-3.5 text-lpu-orange shrink-0" />
             <span className="truncate">{liveStampIST}</span>
           </span>
-          <span className="shrink-0">{worker.roleLabel}</span>
+          <span className="shrink-0">
+            {tasks.length} {tasks.length === 1 ? 'Task' : 'Tasks'}
+          </span>
+        </div>
+
+        {/* Live GPS Geofence Status Strip */}
+        <div
+          className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 ${
+            insideCampus
+              ? 'bg-success-container/70 border-success/30 text-on-success-container'
+              : 'bg-light-error-container border-light-error/30 text-light-on-error-container'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {insideCampus ? (
+              <LocateFixed className="w-4 h-4 shrink-0" />
+            ) : (
+              <LocateOff className="w-4 h-4 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="font-label text-xs font-bold leading-tight truncate">
+                {insideCampus ? 'GPS Verified · Inside LPU Campus' : 'GPS Not Verified (Outside Campus)'}
+              </p>
+              <p className="font-mono text-[10px] tabular-nums truncate">
+                {gpsState.lat.toFixed(4)}° N, {gpsState.lng.toFixed(4)}° E ·{' '}
+                {gpsState.distanceMeters.toLocaleString('en-IN')}m from Gate
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={refreshLiveGps}
+              aria-label="Refresh live GPS"
+              className="w-7 h-7 rounded-full bg-white text-light-on-surface border border-light-outline-variant flex items-center justify-center cursor-pointer"
+            >
+              <RefreshCw className="w-3 h-3" />
+            </button>
+            <button
+              type="button"
+              onClick={toggleInsideCampus}
+              className="min-h-[28px] px-2 rounded-full bg-white text-light-on-surface border border-light-outline-variant font-label text-[10px] font-bold cursor-pointer"
+            >
+              Test GPS
+            </button>
+          </div>
         </div>
       </section>
 
-      {/* Assigned Duty Checkpoints Only */}
+      {/* Assigned Duty Checkpoints */}
       <section aria-label="Assigned duty checkpoints" className="flex flex-col gap-3">
         {tasks.map((task, idx) => {
-          const canComplete = !task.needsTag || task.tagScanned;
-          return (
-            <article
-              key={task.id}
-              className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-2.5 shadow-xs"
-            >
-              <header className="flex items-start justify-between gap-2">
-                <div className="flex flex-col gap-0.5">
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums ${
-                      task.done ? 'text-on-success-container' : 'text-light-primary'
-                    }`}
-                  >
-                    {task.code}
-                  </span>
-                  <h3 className="font-title text-base font-bold text-light-on-surface">
-                    {task.title}
-                  </h3>
-                </div>
-                {task.done ? (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-xs font-bold shrink-0">
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Completed ✓</span>
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-xs font-bold shrink-0">
-                    Pending
-                  </span>
+            const canComplete = !task.needsTag || task.tagScanned;
+            return (
+              <article
+                key={task.id}
+                className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-2.5 shadow-xs"
+              >
+                <header className="flex items-start justify-between gap-2">
+                  <div className="flex flex-col gap-0.5">
+                    <span
+                      className={`font-mono text-xs font-bold tabular-nums ${
+                        task.done ? 'text-on-success-container' : 'text-light-primary'
+                      }`}
+                    >
+                      {task.code}
+                    </span>
+                    <h3 className="font-title text-base font-bold text-light-on-surface">
+                      {task.title}
+                    </h3>
+                  </div>
+                  {task.done ? (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-xs font-bold shrink-0">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Completed ✓</span>
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-xs font-bold shrink-0">
+                      Pending
+                    </span>
+                  )}
+                </header>
+
+                <p className="font-body text-xs text-light-on-surface-variant">{task.desc}</p>
+
+                {(task.needsTag || task.needsPhoto) && !task.done && (
+                  <div className="flex flex-wrap gap-2">
+                    {task.needsTag && (
+                      <button
+                        type="button"
+                        disabled={!insideCampus}
+                        onClick={() => setNfcModalIdx(idx)}
+                        className={`min-h-[42px] px-3 rounded-xl border border-light-outline-variant font-label text-xs font-bold inline-flex items-center gap-1.5 ${
+                          !insideCampus
+                            ? 'bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed opacity-70'
+                            : task.tagScanned
+                            ? 'bg-success-container text-on-success-container cursor-pointer'
+                            : 'bg-apricot-mist text-light-on-surface cursor-pointer'
+                        }`}
+                      >
+                        {!insideCampus ? (
+                          <Lock className="w-4 h-4" />
+                        ) : task.tagScanned ? (
+                          <BadgeCheck className="w-4 h-4" />
+                        ) : (
+                          <Nfc className="w-4 h-4" />
+                        )}
+                        <span>
+                          {!insideCampus
+                            ? 'GPS Required'
+                            : task.tagScanned
+                            ? 'NFC Verified'
+                            : 'Scan NFC Tag'}
+                        </span>
+                      </button>
+                    )}
+
+                    {task.needsPhoto && (
+                      <button
+                        type="button"
+                        disabled={!insideCampus}
+                        onClick={() => setCameraModalIdx(idx)}
+                        className={`min-h-[42px] px-3 rounded-xl border font-label text-xs font-bold inline-flex items-center gap-1.5 ${
+                          !insideCampus
+                            ? 'bg-light-surface-container-highest text-light-on-surface-variant border-light-outline-variant cursor-not-allowed opacity-70'
+                            : 'bg-apricot-mist text-light-on-surface border-lpu-orange/60 active:scale-95 cursor-pointer'
+                        }`}
+                      >
+                        {!insideCampus ? (
+                          <Lock className="w-4 h-4" />
+                        ) : (
+                          <Camera className="w-4 h-4 text-lpu-orange" />
+                        )}
+                        <span>{!insideCampus ? 'GPS Required' : '📷 Capture Proof Photo'}</span>
+                      </button>
+                    )}
+                  </div>
                 )}
-              </header>
 
-              <p className="font-body text-xs text-light-on-surface-variant">{task.desc}</p>
+                {task.done && task.proofImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setViewProofTaskIdx(idx)}
+                    className="w-full rounded-xl bg-light-surface-container-low border border-light-outline-variant p-2.5 flex items-center gap-3 text-left hover:bg-apricot-mist/50 active:scale-[0.99] transition-transform cursor-pointer"
+                  >
+                    <img
+                      src={task.proofImageUrl}
+                      alt={`Captured proof for ${task.code}`}
+                      className="w-16 h-12 rounded-lg object-cover border border-light-outline-variant shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-label text-xs font-extrabold text-light-primary inline-flex items-center gap-1">
+                        <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                        <span>View Captured Proof</span>
+                      </p>
+                      <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums truncate mt-0.5">
+                        {task.proofCapturedAtIST || 'Watermarked Geo-Time Proof'}
+                      </p>
+                    </div>
+                  </button>
+                )}
 
-              {(task.needsTag || task.needsPhoto) && !task.done && (
-                <div className="flex flex-wrap gap-2">
-                  {task.needsTag && (
-                    <button
-                      type="button"
-                      disabled={!insideCampus}
-                      onClick={() => setNfcModalIdx(idx)}
-                      className={`min-h-[42px] px-3 rounded-xl border border-light-outline-variant font-label text-xs font-bold inline-flex items-center gap-1.5 ${
-                        !insideCampus
-                          ? 'bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed opacity-70'
-                          : task.tagScanned
-                          ? 'bg-success-container text-on-success-container cursor-pointer'
-                          : 'bg-apricot-mist text-light-on-surface cursor-pointer'
-                      }`}
-                    >
-                      {!insideCampus ? (
-                        <Lock className="w-4 h-4" />
-                      ) : task.tagScanned ? (
-                        <BadgeCheck className="w-4 h-4" />
-                      ) : (
-                        <Nfc className="w-4 h-4" />
-                      )}
-                      <span>
-                        {!insideCampus
-                          ? 'GPS Required'
-                          : task.tagScanned
-                          ? 'NFC Verified'
-                          : 'Scan NFC Tag'}
-                      </span>
-                    </button>
-                  )}
-
-                  {task.needsPhoto && (
-                    <button
-                      type="button"
-                      disabled={!insideCampus}
-                      onClick={() => setCameraModalIdx(idx)}
-                      className={`min-h-[42px] px-3 rounded-xl border font-label text-xs font-bold inline-flex items-center gap-1.5 ${
-                        !insideCampus
-                          ? 'bg-light-surface-container-highest text-light-on-surface-variant border-light-outline-variant cursor-not-allowed opacity-70'
-                          : 'bg-apricot-mist text-light-on-surface border-lpu-orange/60 active:scale-95 cursor-pointer'
-                      }`}
-                    >
-                      {!insideCampus ? <Lock className="w-4 h-4" /> : <Camera className="w-4 h-4 text-lpu-orange" />}
-                      <span>{!insideCampus ? 'GPS Required' : '📷 Capture Proof Photo'}</span>
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {task.done && task.proofImageUrl && (
                 <button
                   type="button"
-                  onClick={() => setViewProofTaskIdx(idx)}
-                  className="w-full rounded-xl bg-light-surface-container-low border border-light-outline-variant p-2.5 flex items-center gap-3 text-left hover:bg-apricot-mist/50 active:scale-[0.99] transition-transform cursor-pointer"
+                  disabled={!canComplete && !task.done}
+                  onClick={() => toggleTaskDone(idx)}
+                  className={`min-h-[48px] w-full px-4 py-2 rounded-xl font-label text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors ${
+                    task.done
+                      ? 'bg-success-container text-on-success-container cursor-pointer'
+                      : canComplete
+                      ? 'bg-light-primary text-white active:bg-terracotta cursor-pointer'
+                      : 'bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed'
+                  }`}
                 >
-                  <img
-                    src={task.proofImageUrl}
-                    alt={`Captured proof for ${task.code}`}
-                    className="w-16 h-12 rounded-lg object-cover border border-light-outline-variant shrink-0"
-                  />
-                  <div className="min-w-0 flex-1">
-                    <p className="font-label text-xs font-extrabold text-light-primary inline-flex items-center gap-1">
-                      <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                      <span>View Captured Proof</span>
-                    </p>
-                    <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums truncate mt-0.5">
-                      {task.proofCapturedAtIST || 'Watermarked Geo-Time Proof'}
-                    </p>
-                  </div>
+                  {task.done || canComplete ? (
+                    <CheckCircle2 className="w-4 h-4" />
+                  ) : (
+                    <Lock className="w-4 h-4" />
+                  )}
+                  <span>
+                    {task.done ? 'Completed ✓' : canComplete ? task.btn : 'Scan NFC or Capture Photo'}
+                  </span>
                 </button>
-              )}
-
-              <button
-                type="button"
-                disabled={!canComplete && !task.done}
-                onClick={() => toggleTaskDone(idx)}
-                className={`min-h-[48px] w-full px-4 py-2 rounded-xl font-label text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors ${
-                  task.done
-                    ? 'bg-success-container text-on-success-container cursor-pointer'
-                    : canComplete
-                    ? 'bg-light-primary text-white active:bg-terracotta cursor-pointer'
-                    : 'bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed'
-                }`}
-              >
-                {task.done || canComplete ? (
-                  <CheckCircle2 className="w-4 h-4" />
-                ) : (
-                  <Lock className="w-4 h-4" />
-                )}
-                <span>{task.done ? 'Completed ✓' : canComplete ? task.btn : 'Scan NFC or Capture Photo'}</span>
-              </button>
-            </article>
-          );
-        })}
-      </section>
+              </article>
+            );
+          })}
+        </section>
 
       {/* NFC Checkpoint Verification Modal */}
       {nfcModalIdx !== null && activeNfcTask && (
@@ -396,7 +446,7 @@ export const DutyTabScreen: React.FC = () => {
       {cameraModalIdx !== null && activeCameraTask && (
         <ProofCameraModal
           task={activeCameraTask}
-          worker={worker}
+          worker={workerProfile}
           gpsState={gpsState}
           onClose={() => setCameraModalIdx(null)}
           onSubmitProof={(imageUrl, capturedAtIST) => {
@@ -458,7 +508,7 @@ export const DutyTabScreen: React.FC = () => {
         </div>
       )}
 
-      {/* Floating Voice Assistant Orb + Bolke Sikayat Drawer + Subtitles (Above Bottom Nav) */}
+      {/* Floating Voice Assistant Orb + Subtitles */}
       <div className="fixed bottom-[68px] left-1/2 -translate-x-1/2 w-full max-w-[430px] z-30 pointer-events-none flex flex-col gap-2 px-0">
         {drawerOpen && (
           <section
@@ -518,7 +568,7 @@ export const DutyTabScreen: React.FC = () => {
                 type="text"
                 value={customIssueText}
                 onChange={(e) => setCustomIssueText(e.target.value)}
-                placeholder="Or type issue..."
+                placeholder="Type issue for Warden..."
                 className="min-h-[38px] flex-1 rounded-xl border border-light-outline-variant bg-light-surface-container-lowest px-3 text-xs font-body text-light-on-surface"
               />
               <button
@@ -530,30 +580,6 @@ export const DutyTabScreen: React.FC = () => {
                 <span>Send</span>
               </button>
             </form>
-
-            <div className="grid grid-cols-3 gap-1.5">
-              <button
-                type="button"
-                onClick={() => handlePresetReport('bengali')}
-                className="min-h-[34px] px-2 rounded-xl bg-apricot-mist text-light-on-surface font-label text-[11px] font-bold border border-light-outline-variant cursor-pointer"
-              >
-                Bengali: Leak
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePresetReport('telugu')}
-                className="min-h-[34px] px-2 rounded-xl bg-apricot-mist text-light-on-surface font-label text-[11px] font-bold border border-light-outline-variant cursor-pointer"
-              >
-                Telugu: Gate
-              </button>
-              <button
-                type="button"
-                onClick={() => handlePresetReport('punjabi')}
-                className="min-h-[34px] px-2 rounded-xl bg-apricot-mist text-light-on-surface font-label text-[11px] font-bold border border-light-outline-variant cursor-pointer"
-              >
-                Punjabi: Leak
-              </button>
-            </div>
           </section>
         )}
 
