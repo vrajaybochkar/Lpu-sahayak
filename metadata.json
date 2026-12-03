@@ -1,0 +1,6 @@
+{
+  "name": "LPU Sahayak",
+  "description": "Multilingual voice-first campus workforce assistant and executive command center for Lovely Professional University support staff.",
+  "requestFramePermissions": ["microphone", "camera", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,117 @@
+import React from 'react';
+import {
+  CheckCircle2,
+  ChevronRight,
+  LogOut,
+  MessageSquareHeart,
+  Settings,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import { useCampus } from '../context/CampusContext';
+
+export const HamburgerDrawer: React.FC = () => {
+  const {
+    isMenuDrawerOpen,
+    setIsMenuDrawerOpen,
+    worker,
+    attendanceTimeIST,
+    openDrawerRoute,
+    logout,
+  } = useCampus();
+
+  if (!isMenuDrawerOpen) return null;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Worker navigation menu"
+      className="fixed inset-0 z-50 flex justify-center bg-dark-surface-container-lowest/70 backdrop-blur-xs"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) setIsMenuDrawerOpen(false);
+      }}
+    >
+      <div className="w-full max-w-[430px] h-full flex">
+        <aside className="w-[300px] max-w-[85%] h-full bg-white shadow-2xl flex flex-col justify-between border-r border-light-outline-variant">
+          <div>
+            {/* Worker Identity Header */}
+            <div className="bg-light-inverse-surface text-light-inverse-on-surface p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-bold text-lpu-orange">{worker.id}</span>
+                <button
+                  type="button"
+                  onClick={() => setIsMenuDrawerOpen(false)}
+                  aria-label="Close menu"
+                  className="w-9 h-9 rounded-full bg-dark-surface-container-high text-white flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div>
+                <p className="font-title text-lg font-extrabold leading-tight">{worker.name}</p>
+                <p className="font-label text-xs text-dark-on-surface-variant">
+                  {worker.roleLabel} · {worker.area}
+                </p>
+              </div>
+              <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>Attendance Marked · {attendanceTimeIST || 'Verified'}</span>
+              </div>
+            </div>
+
+            {/* Dedicated Sub-Screen Routes */}
+            <nav aria-label="Menu routes" className="p-3 flex flex-col gap-1.5">
+              <button
+                type="button"
+                onClick={() => openDrawerRoute('relief')}
+                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
+                  <ShieldAlert className="w-5 h-5 text-lpu-orange" />
+                  <span>Shift Handover &amp; Relief</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-light-on-surface-variant" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openDrawerRoute('feedback')}
+                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
+                  <MessageSquareHeart className="w-5 h-5 text-lpu-orange" />
+                  <span>Feedback &amp; Ratings</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-light-on-surface-variant" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => openDrawerRoute('settings')}
+                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
+                  <Settings className="w-5 h-5 text-lpu-orange" />
+                  <span>Voice &amp; App Settings</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-light-on-surface-variant" />
+              </button>
+            </nav>
+          </div>
+
+          <div className="p-4 border-t border-light-outline-variant">
+            <button
+              type="button"
+              onClick={logout}
+              className="min-h-[48px] w-full px-4 rounded-xl bg-light-error-container text-light-on-error-container font-label text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+};

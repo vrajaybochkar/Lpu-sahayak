@@ -1,0 +1,11 @@
+Turn these exported LPU Sahayak screens into a fully functional, interactive web application for Lovely Professional University (LPU) support staff (Security Guards, Housekeeping, Mess Chefs, Mess Helpers, and Maintenance):
+1. Interactive Navigation & Split-Screen Demo Mode:
+- Link all screens together: Worker Face & GPS Login -> Role-Based Daily Schedule -> Language Selector -> University Management Portal (/admin).
+- Add a top bar toggle for "Hackathon Split-Screen View" displaying the Mobile Worker App on the left and the /admin Campus Heatmap on the right side-by-side so both screens update together in real time.
+2. Real Browser Voice AI (Default: Hindi hi-IN + All Indian Languages):
+- Wire all voice buttons ("Hear Voice Instructions", the floating "LPU Sahayak" mic orb, and Admin voice broadcasts) to the browser Web Speech API (`window.speechSynthesis` and `SpeechRecognition`).
+- Set Hindi (`hi-IN`) as the default voice, with a language switcher supporting Punjabi (`pa-IN`), Bengali (`bn-IN`), Telugu (`te-IN`), Marathi (`mr-IN`), Tamil (`ta-IN`), Gujarati (`gu-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), and Odia (`or-IN`), falling back automatically to `hi-IN` if a regional voice pack is missing.
+- Keep the UI labels in clear English while displaying live bilingual subtitles (native Indian script + English translation) whenever Sahayak speaks.
+3. Working Interactive Features & Demo Controls:
+- Make the Campus GPS Geofence toggle, Face Scan auto-login (for test profiles LPU-SG-108, LPU-MC-215, LPU-HK-402, etc.), NFC "Scan Tag to Unlock" modal, and "Bolke Sikayat" voice ticket reporting fully interactive with live state updates.
+- Connect the /admin bottom-left "Live Demo Triggers" bar so "Simulate Punjabi Leak Ticket" turns BH-4 Red and plays a spoken alert, "Simulate Guard Relief" flags Main Gate 1 Amber with a working "Assign Relief: Gurpreet" button, and "Reset Campus State" restores everything cleanly. You can hotlink images from the html

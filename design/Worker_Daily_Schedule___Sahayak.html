@@ -1,0 +1,773 @@
+<!DOCTYPE html><html lang="hi"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LPU Sahayak — Worker Daily Schedule</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e42afef5ab4d663e===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'lpu-orange': '#F37021',
+        'terracotta': '#D65A10',
+        'apricot-mist': '#FFF4ED',
+        'success': '#059669',
+        'on-success': '#1C1C1C',
+        'success-container': '#ECFDF5',
+        'on-success-container': '#065F46',
+        'warning': '#D97706',
+        'on-warning': '#2A2A2A',
+        'warning-container': '#FFFBEB',
+        'on-warning-container': '#92400E',
+        'light-primary': '#B54400',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#F37021',
+        'light-on-primary-container': '#0F172A',
+        'light-secondary': '#475569',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFF4ED',
+        'light-on-secondary-container': '#0F172A',
+        'light-tertiary': '#0284C7',
+        'light-on-tertiary': '#131313',
+        'light-tertiary-container': '#E0F2FE',
+        'light-on-tertiary-container': '#0C4A6E',
+        'light-error': '#DC2626',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FEF2F2',
+        'light-on-error-container': '#991B1B',
+        'light-background': '#F8FAFC',
+        'light-on-background': '#0F172A',
+        'light-surface': '#F8FAFC',
+        'light-surface-dim': '#E2E8F0',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F8FAFC',
+        'light-surface-container': '#F1F5F9',
+        'light-surface-container-high': '#E2E8F0',
+        'light-surface-container-highest': '#CBD5E1',
+        'light-on-surface': '#0F172A',
+        'light-surface-variant': '#FFF4ED',
+        'light-on-surface-variant': '#475569',
+        'light-outline': '#64748B',
+        'light-outline-variant': '#E2E8F0',
+        'light-inverse-surface': '#0F172A',
+        'light-inverse-on-surface': '#F8FAFC',
+        'light-inverse-primary': '#F37021',
+        'dark-primary': '#F37021',
+        'dark-on-primary': '#0F172A',
+        'dark-primary-container': '#D65A10',
+        'dark-on-primary-container': '#181818',
+        'dark-secondary': '#94A3B8',
+        'dark-on-secondary': '#0F172A',
+        'dark-secondary-container': '#1E293B',
+        'dark-on-secondary-container': '#F8FAFC',
+        'dark-tertiary': '#38BDF8',
+        'dark-on-tertiary': '#082F49',
+        'dark-tertiary-container': '#0369A1',
+        'dark-on-tertiary-container': '#E0F2FE',
+        'dark-error': '#F87171',
+        'dark-on-error': '#450A0A',
+        'dark-error-container': '#991B1B',
+        'dark-on-error-container': '#FEF2F2',
+        'dark-background': '#0F172A',
+        'dark-on-background': '#F8FAFC',
+        'dark-surface': '#0F172A',
+        'dark-surface-dim': '#020617',
+        'dark-surface-bright': '#1E293B',
+        'dark-surface-container-lowest': '#020617',
+        'dark-surface-container-low': '#0F172A',
+        'dark-surface-container': '#1E293B',
+        'dark-surface-container-high': '#334155',
+        'dark-surface-container-highest': '#475569',
+        'dark-on-surface': '#F8FAFC',
+        'dark-surface-variant': '#1E293B',
+        'dark-on-surface-variant': '#CBD5E1',
+        'dark-outline': '#94A3B8',
+        'dark-outline-variant': '#334155',
+        'dark-inverse-surface': '#F8FAFC',
+        'dark-inverse-on-surface': '#0F172A',
+        'dark-inverse-primary': '#B54400',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '16px',
+        '2xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['26px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['28px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['22px', { lineHeight: '32px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '30px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '27px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-md': ['15px', { lineHeight: '23px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '22px', letterSpacing: '0.1px', fontWeight: '700' }],
+        'label-sm': ['13px', { lineHeight: '19px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '21px', letterSpacing: '0.4px', fontWeight: '700' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '250ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&amp;family=Noto+Sans+Devanagari:wght@400;600;700&amp;family=Noto+Sans+Gurmukhi:wght@400;600;700&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    html, body { font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Gurmukhi', sans-serif; line-height: 1.5; }
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    @keyframes waveBar { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1); } }
+    .wave-bar { animation: waveBar 0.9s ease-in-out infinite; transform-origin: bottom; }
+    .wave-bar:nth-child(2) { animation-delay: 0.15s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.3s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.45s; }
+    .wave-bar:nth-child(5) { animation-delay: 0.6s; }
+  </style>
+</head>
+<body class="bg-light-background text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-md mx-auto bg-light-surface flex flex-col gap-gutter-md p-gutter-md pb-36">
+
+    <!-- Top Header: Staff Profile + Offline Sync + 11-Language Selector -->
+    <header class="flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <a href="../worker-login/WorkerLogin.html" aria-label="Switch worker face scan" class="w-11 h-11 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface flex items-center justify-center shrink-0">
+          <span class="material-symbols-outlined" aria-hidden="true">face</span>
+        </a>
+        <div class="min-w-0">
+          <p id="worker-id-badge" class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">LPU-SG-108 · Security</p>
+          <h1 id="worker-greeting" class="font-title text-title-lg text-light-on-surface truncate" data-design-text-token="title-lg">Balwinder Singh</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-gutter-xs shrink-0">
+        <button type="button" id="offline-pill" onclick="toggleOfflineMode()" class="min-h-[40px] px-gutter-sm rounded-full bg-success-container text-on-success-container font-label text-label-sm inline-flex items-center gap-gutter-xs border border-light-outline-variant">
+          <span id="offline-icon" class="material-symbols-outlined text-label-lg" aria-hidden="true">cloud_done</span>
+          <span id="offline-text">Sync Ready</span>
+        </button>
+
+        <button type="button" onclick="openLangSheet()" aria-label="Choose Voice Language" class="min-h-[40px] px-gutter-sm rounded-full bg-light-primary text-light-on-primary font-label text-label-sm inline-flex items-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">translate</span>
+          <span id="lang-pill-text">Voice: हिंदी</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Role Switcher Tabs (All 5 LPU Support Staff Roles) -->
+    <nav aria-label="Staff role schedules" class="grid grid-cols-5 gap-gutter-xs">
+      <button type="button" onclick="switchRole(&#39;security&#39;)" id="tab-security" class="min-h-[44px] px-gutter-xs rounded-2xl bg-light-primary text-light-on-primary font-label text-label-sm flex flex-col items-center justify-center">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">security</span>
+        <span>Security</span>
+      </button>
+      <button type="button" onclick="switchRole(&#39;mess&#39;)" id="tab-mess" class="min-h-[44px] px-gutter-xs rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm flex flex-col items-center justify-center">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">restaurant</span>
+        <span>Chef</span>
+      </button>
+      <button type="button" onclick="switchRole(&#39;mess_helper&#39;)" id="tab-mess_helper" class="min-h-[44px] px-gutter-xs rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm flex flex-col items-center justify-center">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">lunch_dining</span>
+        <span>Helper</span>
+      </button>
+      <button type="button" onclick="switchRole(&#39;housekeeping&#39;)" id="tab-housekeeping" class="min-h-[44px] px-gutter-xs rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm flex flex-col items-center justify-center">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">cleaning_services</span>
+        <span>Clean</span>
+      </button>
+      <button type="button" onclick="switchRole(&#39;maintenance&#39;)" id="tab-maintenance" class="min-h-[44px] px-gutter-xs rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm flex flex-col items-center justify-center">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">build</span>
+        <span>Repair</span>
+      </button>
+    </nav>
+
+    <!-- Shift Summary Bento Card + Random Duty Generator -->
+    <section aria-label="Today&#39;s shift summary" class="bg-light-surface-container-lowest border border-light-outline-variant border-l-4 border-l-lpu-orange rounded-2xl p-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-start justify-between gap-gutter-sm">
+        <div>
+          <p class="font-label text-label-sm text-light-primary uppercase" data-design-text-token="label-sm">Today&#39;s Duty</p>
+          <p id="shift-location" class="font-headline text-headline-lg-mobile text-light-on-surface" data-design-text-token="headline-lg-mobile">Main Gate 1 · NH-44 Entry</p>
+          <p id="shift-time" class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">06:00 AM – 02:00 PM</p>
+        </div>
+        <button type="button" onclick="speakSchedule()" aria-label="Hear full schedule aloud" class="w-[56px] h-[56px] rounded-full bg-apricot-mist border border-light-outline-variant text-light-primary flex items-center justify-center shrink-0 hover:bg-light-primary hover:text-light-on-primary">
+          <span class="material-symbols-outlined text-headline-md" aria-hidden="true">volume_up</span>
+        </button>
+      </div>
+
+      <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-light-outline-variant">
+        <p id="shift-supervisor" class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">Supervisor: Maj. R.S. Gill</p>
+        <button type="button" onclick="randomizeSchedule()" class="min-h-[40px] px-gutter-sm rounded-full bg-apricot-mist text-light-on-surface font-label text-label-sm inline-flex items-center gap-gutter-xs shrink-0 border border-light-outline-variant">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">shuffle</span>
+          <span>Random Duty</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Smart Shift Handover & Buddy Relief Bento Card -->
+    <section aria-label="Shift handover and buddy relief" class="bg-light-surface-container-lowest border border-light-outline-variant border-l-4 border-l-light-error rounded-2xl p-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="min-w-0">
+        <p class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Shift Handover &amp; Relief</p>
+        <p id="handover-status" class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Gurpreet Singh · 200m away (ETA 4m)</p>
+      </div>
+      <button type="button" onclick="requestRelief()" class="min-h-[56px] px-gutter-md rounded-2xl bg-light-error text-light-on-error font-label text-label-sm inline-flex items-center gap-gutter-xs shrink-0">
+        <span class="material-symbols-outlined text-label-lg" aria-hidden="true">sos</span>
+        <span>Need Relief</span>
+      </button>
+    </section>
+
+    <!-- Mess Food-Wastage & Headcount Predictor (Mess Chef & Helper) -->
+    <section id="mess-predictor" aria-label="Mess food wastage and headcount predictor" class="hidden bg-light-surface-container-lowest border border-light-outline-variant border-l-4 border-l-warning rounded-2xl p-gutter-md flex flex-col gap-gutter-sm">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div>
+          <p class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Mess Headcount &amp; Food Predictor</p>
+          <p id="mess-count-text" class="font-title text-title-lg text-light-on-surface tabular-nums" data-design-text-token="title-lg">850 / 1,200 Students Served</p>
+        </div>
+        <span class="px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Cook 15% Less</span>
+      </div>
+      <div class="grid grid-cols-2 gap-gutter-xs">
+        <button type="button" onclick="incrementMessCount()" class="min-h-[56px] px-gutter-sm rounded-2xl bg-light-primary text-light-on-primary font-label text-label-sm inline-flex items-center justify-center gap-gutter-xs">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">add_circle</span>
+          <span>+25 Students Served</span>
+        </button>
+        <button type="button" onclick="logLeftoverNgo()" class="min-h-[56px] px-gutter-sm rounded-2xl bg-success-container text-on-success-container font-label text-label-sm inline-flex items-center justify-center gap-gutter-xs border border-light-outline-variant">
+          <span class="material-symbols-outlined text-label-lg" aria-hidden="true">volunteer_activism</span>
+          <span>Log Leftover (NGO)</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Urgent Supervisor Voice Alert -->
+    <section aria-label="Urgent supervisor alert" class="bg-light-error-container text-light-on-error-container border border-light-outline-variant border-l-4 border-l-light-error rounded-2xl p-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-start gap-gutter-sm min-w-0">
+        <span class="material-symbols-outlined shrink-0 mt-0.5" aria-hidden="true">campaign</span>
+        <div class="min-w-0">
+          <p class="font-label text-label-sm uppercase" data-design-text-token="label-sm">Urgent Supervisor Alert</p>
+          <p id="broadcast-msg" class="font-body text-body-md" data-design-text-token="body-md">VIP Gate 1 Alert: Keep lane clear at 11:00 AM.</p>
+        </div>
+      </div>
+      <button type="button" onclick="playBroadcast()" aria-label="Play urgent supervisor message" class="w-12 h-12 rounded-full bg-light-error text-light-on-error flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined" aria-hidden="true">play_arrow</span>
+      </button>
+    </section>
+
+    <!-- Role Tasks with NFC/QR Proof-of-Work & Photo Proof -->
+    <main aria-label="Daily task list" id="task-list" class="flex flex-col gap-gutter-md"></main>
+
+    <!-- Two-Way Voice Issue Reporting ("Bolke Sikayat") Drawer -->
+    <section id="sahayak-drawer" aria-label="Bolke Sikayat voice assistant" class="hidden fixed inset-x-0 bottom-24 max-w-md mx-auto px-gutter-md z-30">
+      <div class="bg-light-surface-container-lowest border-2 border-lpu-orange rounded-2xl p-gutter-md flex flex-col gap-gutter-sm shadow-2xl">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-xs">
+            <span class="material-symbols-outlined text-light-primary" aria-hidden="true">record_voice_over</span>
+            <p class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Bolke Sikayat (Voice Report)</p>
+          </div>
+          <button type="button" onclick="closeSahayak()" aria-label="Close voice drawer" class="w-10 h-10 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div class="rounded-2xl bg-light-surface-container-low border border-light-outline-variant p-gutter-sm flex flex-col gap-gutter-xs">
+          <p id="sahayak-user-query" class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">&#34;BH-4 ke teesre maale par paani leak ho raha hai&#34;</p>
+          <p id="sahayak-ai-reply" class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Ticket #410 logged: Routed to Plumber on /admin.</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-gutter-xs">
+          <button type="button" onclick="askSahayak(&#39;sikayat_bengali&#39;)" class="min-h-[44px] px-gutter-sm rounded-2xl bg-apricot-mist text-light-on-surface font-label text-label-sm text-left border border-light-outline-variant">
+            Bengali: Water Leak
+          </button>
+          <button type="button" onclick="askSahayak(&#39;sikayat_telugu&#39;)" class="min-h-[44px] px-gutter-sm rounded-2xl bg-apricot-mist text-light-on-surface font-label text-label-sm text-left border border-light-outline-variant">
+            Telugu: Gate Queue
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Live Bilingual Voice Subtitle Overlay (5-bar saffron waveform) -->
+    <section id="bilingual-subtitle-card" aria-label="Live bilingual voice subtitles" class="fixed inset-x-0 bottom-24 max-w-md mx-auto px-gutter-md z-20 pointer-events-none">
+      <div class="bg-light-inverse-surface text-light-inverse-on-surface border border-lpu-orange rounded-2xl p-gutter-sm px-gutter-md flex items-center gap-gutter-sm shadow-xl">
+        <div class="flex items-end gap-gutter-xs h-5 shrink-0" aria-hidden="true">
+          <span class="wave-bar w-1 h-3 bg-lpu-orange rounded-full"></span>
+          <span class="wave-bar w-1 h-5 bg-lpu-orange rounded-full"></span>
+          <span class="wave-bar w-1 h-4 bg-lpu-orange rounded-full"></span>
+          <span class="wave-bar w-1 h-5 bg-lpu-orange rounded-full"></span>
+          <span class="wave-bar w-1 h-2 bg-lpu-orange rounded-full"></span>
+        </div>
+        <div class="flex flex-col min-w-0">
+          <p id="subtitle-native" class="font-body text-body-md text-light-inverse-on-surface leading-snug" data-design-text-token="body-md">
+            &#34;नमस्ते! आज आपकी ड्यूटी Main Gate 1 पर है।&#34;
+          </p>
+          <p id="subtitle-english" class="font-label text-label-sm text-dark-on-surface-variant" data-design-text-token="label-sm">
+            &#34;Namaste! Today your duty is at Main Gate 1.&#34;
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Proof-of-Work Confirmation Modal -->
+    <div id="proof-modal" role="dialog" aria-modal="true" aria-labelledby="proof-modal-title" class="hidden fixed inset-0 bg-dark-surface-container-lowest/80 z-50 flex items-center justify-center p-gutter-md">
+      <div class="w-full max-w-sm bg-light-surface-container-lowest border-2 border-success rounded-2xl p-gutter-lg flex flex-col gap-gutter-md shadow-2xl">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-12 h-12 rounded-full bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+            <span id="proof-modal-icon" class="material-symbols-outlined" aria-hidden="true">verified</span>
+          </div>
+          <div>
+            <h2 id="proof-modal-title" class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">NFC #LPU-MG1-04 Verified</h2>
+            <p id="proof-modal-subtitle" class="font-label text-label-sm text-success" data-design-text-token="label-sm">Physical Presence Confirmed</p>
+          </div>
+        </div>
+
+        <div class="rounded-2xl bg-light-surface-container-low border border-light-outline-variant p-gutter-md flex flex-col gap-gutter-xs font-mono text-label-sm text-light-on-surface tabular-nums">
+          <p id="proof-gps">GPS: 31.2560° N, 75.7051° E</p>
+          <p id="proof-time">Time: 02:41 PM · LPU Campus</p>
+        </div>
+
+        <button type="button" onclick="confirmProofUnlock()" class="min-h-[56px] w-full px-gutter-lg rounded-2xl bg-success text-on-success font-label text-label-lg inline-flex items-center justify-center gap-gutter-sm">
+          <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
+          <span data-design-text-token="label-lg">Unlock &amp; Mark Completed</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- "Choose Voice Language (अपनी भाषा चुनें)" Bottom-Sheet Modal -->
+    <div id="lang-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="lang-sheet-title" class="hidden fixed inset-0 bg-dark-surface-container-lowest/80 z-50 flex items-end justify-center">
+      <div class="w-full max-w-md bg-light-surface-container-lowest rounded-t-2xl border-t-4 border-lpu-orange p-gutter-lg flex flex-col gap-gutter-md shadow-2xl">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="material-symbols-outlined text-light-primary" aria-hidden="true">translate</span>
+            <div>
+              <h2 id="lang-sheet-title" class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Choose Voice Language</h2>
+              <p class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">अपनी भाषा चुनें · Default: Hindi (hi-IN)</p>
+            </div>
+          </div>
+          <button type="button" onclick="closeLangSheet()" aria-label="Close language selector" class="w-11 h-11 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <div id="lang-grid" class="grid grid-cols-2 gap-gutter-xs"></div>
+      </div>
+    </div>
+
+    <!-- Frosted-Glass Bottom Dock with 64px Floating LPU Sahayak Orb -->
+    <div class="fixed inset-x-0 bottom-0 max-w-md mx-auto py-gutter-sm px-gutter-md backdrop-blur-md bg-light-surface-container-lowest/90 border-t border-light-outline-variant flex items-center justify-center gap-gutter-sm z-40">
+      <button type="button" id="floating-mic-btn" onclick="toggleSahayak()" aria-label="Talk to LPU Sahayak or report an issue by voice" class="w-16 h-16 rounded-full bg-lpu-orange text-light-on-primary-container active:bg-terracotta shadow-[0_0_24px_rgba(243,112,33,0.35)] border-2 border-light-surface-container-lowest flex items-center justify-center transition-transform duration-state-change hover:scale-105 active:scale-95">
+        <span class="material-symbols-outlined text-headline-lg-mobile" aria-hidden="true">mic</span>
+      </button>
+      <span id="mic-dock-label" class="font-label text-label-lg text-light-on-surface" data-design-text-token="label-lg">LPU Sahayak · Speak (Hindi)</span>
+    </div>
+
+  </div>
+
+  <script>
+    const INDIAN_LANGUAGES = [
+      { code: 'hi', bcp47: 'hi-IN', native: 'हिंदी', name: 'Hindi (Default)', greeting: 'नमस्ते! हिंदी भाषा चुनी गई है।', eng: 'Namaste! Hindi language selected.' },
+      { code: 'pa', bcp47: 'pa-IN', native: 'ਪੰਜਾਬੀ', name: 'Punjabi', greeting: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਪੰਜਾਬੀ ਭਾਸ਼ਾ ਚੁਣੀ ਗਈ ਹੈ।', eng: 'Sat Sri Akal! Punjabi language selected.' },
+      { code: 'bn', bcp47: 'bn-IN', native: 'বাংলা', name: 'Bengali', greeting: 'নমস্কার! বাংলা ভাষা নির্বাচন করা হয়েছে।', eng: 'Nomoshkar! Bengali language selected.' },
+      { code: 'te', bcp47: 'te-IN', native: 'తెలుగు', name: 'Telugu', greeting: 'నమస్కారం! తెలుగు భాష ఎంపిక చేయబడింది.', eng: 'Namaskaram! Telugu language selected.' },
+      { code: 'mr', bcp47: 'mr-IN', native: 'मराठी', name: 'Marathi', greeting: 'नमस्कार! मराठी भाषा निवडली आहे.', eng: 'Namaskar! Marathi language selected.' },
+      { code: 'ta', bcp47: 'ta-IN', native: 'தமிழ்', name: 'Tamil', greeting: 'வணக்கம்! தமிழ் மொழி தேர்ந்தெடுக்கப்பட்டது.', eng: 'Vanakkam! Tamil language selected.' },
+      { code: 'gu', bcp47: 'gu-IN', native: 'ગુજરાતી', name: 'Gujarati', greeting: 'નમસ્તે! ગુજરાતી ભાષા પસંદ કરવામાં આવી છે.', eng: 'Namaste! Gujarati language selected.' },
+      { code: 'kn', bcp47: 'kn-IN', native: 'ಕನ್ನಡ', name: 'Kannada', greeting: 'ನಮಸ್ಕಾರ! ಕನ್ನಡ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆ ಮಾಡಲಾಗಿದೆ.', eng: 'Namaskara! Kannada language selected.' },
+      { code: 'ml', bcp47: 'ml-IN', native: 'മലയാളം', name: 'Malayalam', greeting: 'നമസ്കാരം! മലയാളം ഭാഷ തിരഞ്ഞെടുത്തു.', eng: 'Namaskaram! Malayalam language selected.' },
+      { code: 'or', bcp47: 'or-IN', native: 'ଓଡ଼ିଆ', name: 'Odia', greeting: 'ନମସ୍କାର! ଓଡ଼ିଆ ଭାଷା ଚୟନ ହୋଇଛି।', eng: 'Namaskar! Odia language selected.' },
+      { code: 'as', bcp47: 'as-IN', native: 'অসমীয়া', name: 'Assamese', greeting: 'নমস্কাৰ! অসমীয়া ভাষা বাছনি কৰা হৈছে।', eng: 'Nomoskar! Assamese language selected.' }
+    ];
+
+    const ROLE_DATA = {
+      security: {
+        id: 'LPU-SG-108',
+        name: 'Balwinder Singh',
+        roleLabel: 'Security Guard',
+        location: 'Main Gate 1 · NH-44 Entry',
+        time: '06:00 AM – 02:00 PM',
+        supervisor: 'Supervisor: Maj. R.S. Gill',
+        handover: 'Gurpreet Singh · 200m away (ETA 4m)',
+        broadcast: 'VIP गेट 1 अलर्ट: सुबह 11 बजे काफिला आएगा — रास्ता साफ रखें।',
+        tasks: [
+          { id: 'sg-1', code: 'POST 01', title: 'Main Gate 1 · ID Check', desc: 'Tap Gate NFC tag to verify presence.', tagScanned: true, photoProof: false, needsTag: true, needsPhoto: false, done: true, btn: 'Checked In' },
+          { id: 'sg-2', code: 'PATROL 02', title: 'BH-4 Entry · Patrol', desc: 'Scan BH-4 Gate NFC tag before logging checkpoint.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: false, done: false, btn: 'Log Checkpoint' },
+          { id: 'sg-3', code: 'PATROL 03', title: 'Uni Hospital · Gate', desc: 'Scan Hospital Gate QR tag to verify lane clear.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: false, done: false, btn: 'Log Checkpoint' }
+        ]
+      },
+      mess: {
+        id: 'LPU-MC-215',
+        name: 'Harbans Lal',
+        roleLabel: 'Mess Chef',
+        location: 'Central Mess · Kitchen A',
+        time: '05:30 AM – 02:30 PM',
+        supervisor: 'Supervisor: Chef R. Sharma',
+        handover: 'Ramesh Kumar · 200m away (ETA 4m)',
+        broadcast: 'आज हॉस्टल मेस में 1,200 छात्रों का दोपहर का भोजन है।',
+        tasks: [
+          { id: 'mc-1', code: 'BREAKFAST', title: 'Aloo Paratha & Curd (900)', desc: 'Batch served & temperature checked.', tagScanned: true, photoProof: true, needsTag: false, needsPhoto: true, done: true, btn: 'Served' },
+          { id: 'mc-2', code: 'LUNCH · 1,200', title: 'Dal Makhani, Jeera Rice & Roti', desc: 'Keep 200 Jain/no-onion portions separate.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Ready' }
+        ]
+      },
+      mess_helper: {
+        id: 'LPU-MH-220',
+        name: 'Ramesh Kumar',
+        roleLabel: 'Mess Helper',
+        location: 'Central Mess · Serving Hall',
+        time: '06:00 AM – 02:00 PM',
+        supervisor: 'Supervisor: Harbans Lal',
+        handover: 'Mohan Verma · 200m away (ETA 4m)',
+        broadcast: 'काउंटर 3 और 4 पर गर्म रोटी और प्लेटें तुरंत भरें।',
+        tasks: [
+          { id: 'mh-1', code: 'COUNTER 01', title: 'Refill Steel Plates & Spoons', desc: 'Keep 300 sanitized plates ready at Entry.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: false, done: true, btn: 'Done' },
+          { id: 'mh-2', code: 'COUNTER 03', title: 'Hot-Case Roti & Dal Refill', desc: 'Snap clean counter photo after lunch rush.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Done' }
+        ]
+      },
+      housekeeping: {
+        id: 'LPU-HK-402',
+        name: 'Sunita Devi',
+        roleLabel: 'Housekeeping',
+        location: 'BH-4 Wing A · Rooms 201–208',
+        time: '07:00 AM – 03:00 PM',
+        supervisor: 'Supervisor: Harjinder Singh',
+        handover: 'Kamlesh Kaur · 200m away (ETA 4m)',
+        broadcast: 'ब्लॉक 13 में VIP विजिट है — सभी स्टाफ तुरंत रिपोर्ट करें।',
+        tasks: [
+          { id: 'hk-1', code: 'ROOM 204', title: 'BH-4 Wing A · Room 204', desc: 'Scan door NFC tag & attach clean photo.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: true, done: false, btn: 'Mark Clean' },
+          { id: 'hk-2', code: 'ROOM 205', title: 'BH-4 Wing A · Washroom', desc: 'Scan washroom QR tag to unlock completion.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: true, done: false, btn: 'Mark Clean' }
+        ]
+      },
+      maintenance: {
+        id: 'LPU-MT-319',
+        name: 'Sukhdev Sharma',
+        roleLabel: 'Maintenance',
+        location: 'Block 32 & GH-2 · Electrical',
+        time: '08:00 AM – 04:00 PM',
+        supervisor: 'Supervisor: Er. A.K. Verma',
+        handover: 'Vikram Singh · 200m away (ETA 4m)',
+        broadcast: 'टिकट #409: BH-4 तीसरे माले पर पानी का रिसाव तुरंत ठीक करें।',
+        tasks: [
+          { id: 'mt-1', code: 'TICKET #409', title: 'BH-4 Floor 3 · Water Leak', desc: 'Repair valve & attach before/after photo proof.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Fixed' },
+          { id: 'mt-2', code: 'TICKET #412', title: 'Block 32 · Room 108 Fan', desc: 'Replace capacitor & snap photo proof.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Fixed' }
+        ]
+      }
+    };
+
+    let currentRole = 'security';
+    let currentLangObj = INDIAN_LANGUAGES[0]; // Default: Hindi (hi-IN)
+    let isOffline = false;
+    let offlineQueueCount = 0;
+    let messServed = 850;
+    const messTarget = 1200;
+    let pendingProofIdx = null;
+    let pendingProofMode = 'tag';
+
+    try {
+      const savedRole = sessionStorage.getItem('lpu_role');
+      if (savedRole && ROLE_DATA[savedRole]) currentRole = savedRole;
+      const savedLang = sessionStorage.getItem('lpu_lang');
+      if (savedLang) {
+        const found = INDIAN_LANGUAGES.find(l => l.code === savedLang);
+        if (found) currentLangObj = found;
+      }
+    } catch (e) {}
+
+    function speakText(text, bcp47, englishText) {
+      const natEl = document.getElementById('subtitle-native');
+      const engEl = document.getElementById('subtitle-english');
+      if (natEl) natEl.textContent = '"' + text + '"';
+      if (engEl) engEl.textContent = '"' + (englishText || text) + '"';
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+          const u = new SpeechSynthesisUtterance(text);
+          const voices = window.speechSynthesis.getVoices() || [];
+          const target = bcp47 || 'hi-IN';
+          const prefix = target.split('-')[0];
+          const match = voices.find(v => v.lang === target || v.lang.startsWith(prefix));
+          if (match) {
+            u.voice = match;
+            u.lang = match.lang;
+          } else {
+            const hiVoice = voices.find(v => v.lang === 'hi-IN' || v.lang.startsWith('hi'));
+            if (hiVoice) u.voice = hiVoice;
+            u.lang = 'hi-IN';
+          }
+          window.speechSynthesis.speak(u);
+        }
+      } catch (e) {}
+    }
+
+    function openLangSheet() {
+      const grid = document.getElementById('lang-grid');
+      grid.innerHTML = INDIAN_LANGUAGES.map(l => `
+        <button type="button" onclick="selectIndianLang('${l.code}')" class="min-h-[56px] px-gutter-sm py-gutter-xs rounded-2xl border-2 ${l.code === currentLangObj.code ? 'bg-apricot-mist border-lpu-orange' : 'bg-light-surface-container-low border-light-outline-variant'} text-left flex flex-col justify-center">
+          <span class="font-title text-title-lg text-light-on-surface leading-tight">${l.native}</span>
+          <span class="font-label text-label-sm text-light-on-surface-variant">${l.name} · ${l.bcp47}</span>
+        </button>
+      `).join('');
+      document.getElementById('lang-sheet-backdrop').classList.remove('hidden');
+    }
+
+    function closeLangSheet() {
+      document.getElementById('lang-sheet-backdrop').classList.add('hidden');
+    }
+
+    function selectIndianLang(code) {
+      const found = INDIAN_LANGUAGES.find(l => l.code === code) || INDIAN_LANGUAGES[0];
+      currentLangObj = found;
+      document.documentElement.lang = found.code;
+      closeLangSheet();
+      try {
+        sessionStorage.setItem('lpu_lang', found.code);
+        sessionStorage.setItem('lpu_bcp47', found.bcp47);
+      } catch (e) {}
+      render();
+      speakText(found.greeting, found.bcp47, found.eng);
+    }
+
+    function toggleOfflineMode() {
+      isOffline = !isOffline;
+      const pill = document.getElementById('offline-pill');
+      const icon = document.getElementById('offline-icon');
+      const txt = document.getElementById('offline-text');
+      if (isOffline) {
+        pill.className = 'min-h-[40px] px-gutter-sm rounded-full bg-warning-container text-on-warning-container font-label text-label-sm inline-flex items-center gap-gutter-xs border border-light-outline-variant';
+        icon.textContent = 'cloud_off';
+        txt.textContent = 'Offline (' + offlineQueueCount + ')';
+      } else {
+        if (offlineQueueCount > 0) {
+          speakText(offlineQueueCount + ' ऑफलाइन अपडेट सिंक हो गए।', 'hi-IN', offlineQueueCount + ' offline updates synced to admin portal.');
+        }
+        offlineQueueCount = 0;
+        pill.className = 'min-h-[40px] px-gutter-sm rounded-full bg-success-container text-on-success-container font-label text-label-sm inline-flex items-center gap-gutter-xs border border-light-outline-variant';
+        icon.textContent = 'cloud_done';
+        txt.textContent = 'Sync Ready';
+      }
+    }
+
+    function requestRelief() {
+      document.getElementById('handover-status').textContent = 'Relief Alert Sent! Backup: Sukhwinder (Block 13)';
+      speakText('सुपरवाइजर को रिलीफ अलर्ट भेज दिया गया है।', currentLangObj.bcp47, 'Relief alert sent to supervisor. Nearest backup dispatched.');
+    }
+
+    function incrementMessCount() {
+      messServed = Math.min(messTarget, messServed + 25);
+      document.getElementById('mess-count-text').textContent = messServed + ' / 1,200 Students Served';
+      speakText(messServed + ' छात्रों को भोजन परोसा गया।', currentLangObj.bcp47, messServed + ' students served.');
+    }
+
+    function logLeftoverNgo() {
+      speakText('NGO को बचा हुआ भोजन पिकअप अलर्ट भेजा गया।', currentLangObj.bcp47, 'NGO food pickup alert sent.');
+    }
+
+    function scanTag(idx) {
+      pendingProofIdx = idx;
+      pendingProofMode = 'tag';
+      const t = ROLE_DATA[currentRole].tasks[idx];
+      document.getElementById('proof-modal-icon').textContent = 'nfc';
+      document.getElementById('proof-modal-title').textContent = 'NFC #LPU-' + t.code.replace(/\s+/g, '') + ' Verified';
+      document.getElementById('proof-modal-subtitle').textContent = 'Physical Presence Confirmed';
+      document.getElementById('proof-gps').textContent = 'GPS: 31.2560° N, 75.7051° E';
+      document.getElementById('proof-time').textContent = 'Time: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · LPU Campus';
+      document.getElementById('proof-modal').classList.remove('hidden');
+    }
+
+    function snapPhoto(idx) {
+      pendingProofIdx = idx;
+      pendingProofMode = 'photo';
+      const t = ROLE_DATA[currentRole].tasks[idx];
+      document.getElementById('proof-modal-icon').textContent = 'photo_camera';
+      document.getElementById('proof-modal-title').textContent = 'Photo Proof · ' + t.code;
+      document.getElementById('proof-modal-subtitle').textContent = 'GPS Timestamp Attached';
+      document.getElementById('proof-gps').textContent = 'GPS: 31.2560° N, 75.7051° E';
+      document.getElementById('proof-time').textContent = 'Time: ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · Ready for /admin';
+      document.getElementById('proof-modal').classList.remove('hidden');
+    }
+
+    function confirmProofUnlock() {
+      document.getElementById('proof-modal').classList.add('hidden');
+      if (pendingProofIdx === null) return;
+      const t = ROLE_DATA[currentRole].tasks[pendingProofIdx];
+      if (pendingProofMode === 'tag') t.tagScanned = true;
+      if (pendingProofMode === 'photo') t.photoProof = true;
+      pendingProofIdx = null;
+      render();
+      speakText(t.code + ' सत्यापित हो गया।', currentLangObj.bcp47, t.code + ' proof verified. Task unlocked.');
+    }
+
+    function render() {
+      const d = ROLE_DATA[currentRole];
+      document.getElementById('worker-id-badge').textContent = d.id + ' · ' + d.roleLabel;
+      document.getElementById('worker-greeting').textContent = d.name;
+      document.getElementById('shift-location').textContent = d.location;
+      document.getElementById('shift-time').textContent = d.time;
+      document.getElementById('shift-supervisor').textContent = d.supervisor;
+      document.getElementById('handover-status').textContent = d.handover;
+      document.getElementById('broadcast-msg').textContent = d.broadcast;
+      document.getElementById('lang-pill-text').textContent = currentLangObj.native;
+
+      document.getElementById('mess-predictor').classList.toggle('hidden', currentRole !== 'mess' && currentRole !== 'mess_helper');
+
+      ['security', 'mess', 'mess_helper', 'housekeeping', 'maintenance'].forEach(r => {
+        const el = document.getElementById('tab-' + r);
+        el.className = r === currentRole
+          ? 'min-h-[44px] px-gutter-xs rounded-2xl bg-light-primary text-light-on-primary font-label text-label-sm flex flex-col items-center justify-center'
+          : 'min-h-[44px] px-gutter-xs rounded-2xl bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-label text-label-sm flex flex-col items-center justify-center';
+      });
+
+      const list = document.getElementById('task-list');
+      list.innerHTML = d.tasks.map((t, idx) => {
+        const canComplete = (!t.needsTag || t.tagScanned);
+        const leftBorder = t.done ? 'border-l-success' : 'border-l-warning';
+        return `
+        <article class="bg-light-surface-container-lowest border border-light-outline-variant border-l-4 ${leftBorder} rounded-2xl p-gutter-md flex flex-col gap-gutter-sm">
+          <header class="flex items-start justify-between gap-gutter-sm">
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-mono text-mono-md ${t.done ? 'text-on-success-container' : 'text-light-primary'} tabular-nums" data-design-text-token="mono-md">${t.code}</span>
+              <h2 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">${t.title}</h2>
+            </div>
+            ${t.done
+              ? `<span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0"><span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span><span>Done</span></span>`
+              : `<span class="px-gutter-sm py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label text-label-sm shrink-0">Pending</span>`
+            }
+          </header>
+          <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">${t.desc}</p>
+          ${(t.needsTag || t.needsPhoto) && !t.done ? `
+            <div class="flex flex-wrap gap-gutter-xs">
+              ${t.needsTag ? `
+                <button type="button" onclick="scanTag(${idx})" class="min-h-[44px] px-gutter-sm rounded-2xl ${t.tagScanned ? 'bg-success-container text-on-success-container' : 'bg-apricot-mist text-light-on-surface'} border border-light-outline-variant font-label text-label-sm inline-flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">${t.tagScanned ? 'verified' : 'nfc'}</span>
+                  <span>${t.tagScanned ? 'Location Tag Verified' : 'Scan Tag to Unlock'}</span>
+                </button>
+              ` : ''}
+              ${t.needsPhoto ? `
+                <button type="button" onclick="snapPhoto(${idx})" class="min-h-[44px] px-gutter-sm rounded-2xl ${t.photoProof ? 'bg-success-container text-on-success-container' : 'bg-light-surface-container text-light-on-surface'} border border-light-outline-variant font-label text-label-sm inline-flex items-center gap-gutter-xs">
+                  <span class="material-symbols-outlined text-label-lg" aria-hidden="true">${t.photoProof ? 'photo_library' : 'photo_camera'}</span>
+                  <span>${t.photoProof ? 'Photo Proof Attached' : 'Snap Proof Photo'}</span>
+                </button>
+              ` : ''}
+            </div>
+          ` : ''}
+          <footer class="pt-gutter-xs">
+            <button
+              type="button"
+              ${!canComplete && !t.done ? 'disabled' : ''}
+              onclick="toggleTask(${idx})"
+              class="min-h-[56px] w-full px-gutter-lg py-gutter-sm rounded-2xl ${t.done ? 'bg-success-container text-on-success-container' : canComplete ? 'bg-light-primary text-light-on-primary active:bg-terracotta' : 'bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed'} font-label text-label-lg inline-flex items-center justify-center gap-gutter-sm"
+            >
+              <span class="material-symbols-outlined" aria-hidden="true">${t.done ? 'task_alt' : canComplete ? 'check_circle' : 'lock'}</span>
+              <span data-design-text-token="label-lg">${t.done ? 'Completed' : canComplete ? t.btn : 'Scan Tag to Unlock'}</span>
+            </button>
+          </footer>
+        </article>
+      `;}).join('');
+    }
+
+    function switchRole(role) {
+      currentRole = role;
+      render();
+    }
+
+    function randomizeSchedule() {
+      const POOLS = {
+        housekeeping: [{ loc: 'Block 34 · Floors 1–3', time: '07:00 AM – 03:00 PM', tasks: [{ id: 'r1', code: 'ROOM 102', title: 'Block 34 · Lecture Hall', desc: 'Scan door NFC tag & wipe desks.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: true, done: false, btn: 'Mark Clean' }]}],
+        security: [{ loc: 'Law Gate · Main Entry', time: '02:00 PM – 10:00 PM', tasks: [{ id: 's1', code: 'POST 02', title: 'Law Gate · Vehicle Check', desc: 'Scan Law Gate NFC tag.', tagScanned: false, photoProof: false, needsTag: true, needsPhoto: false, done: false, btn: 'Log Checkpoint' }]}],
+        mess: [{ loc: 'BH-3 Mess · Kitchen B', time: '06:00 AM – 02:00 PM', tasks: [{ id: 'm1', code: 'LUNCH · 1,200', title: 'Rajma Chawal & Raita', desc: 'Keep separate mild spice tray.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Ready' }]}],
+        mess_helper: [{ loc: 'GH-1 Mess · Serving Hall', time: '07:00 AM – 03:00 PM', tasks: [{ id: 'mh1', code: 'COUNTER 2', title: 'Roti & Rice Refill', desc: 'Keep hot-case stocked during lunch.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Done' }]}],
+        maintenance: [{ loc: 'Block 13 Auditorium', time: '09:00 AM – 05:00 PM', tasks: [{ id: 't1', code: 'HIGH PRIORITY', title: 'Auditorium · Stage Mic', desc: 'Test podium mics & attach photo.', tagScanned: true, photoProof: false, needsTag: false, needsPhoto: true, done: false, btn: 'Mark Fixed' }]}]
+      };
+      const pick = POOLS[currentRole][0];
+      ROLE_DATA[currentRole].location = pick.loc;
+      ROLE_DATA[currentRole].time = pick.time;
+      ROLE_DATA[currentRole].tasks = pick.tasks.map(t => ({ ...t }));
+      render();
+      speakText('नई ड्यूटी: ' + pick.loc, currentLangObj.bcp47, 'New random duty loaded: ' + pick.loc);
+    }
+
+    function toggleTask(idx) {
+      const t = ROLE_DATA[currentRole].tasks[idx];
+      if (t.needsTag && !t.tagScanned) return;
+      t.done = !t.done;
+      if (isOffline) {
+        offlineQueueCount += 1;
+        document.getElementById('offline-text').textContent = 'Offline (' + offlineQueueCount + ')';
+      }
+      render();
+      if (t.done) {
+        speakText(t.code + ' पूरा हो गया।', currentLangObj.bcp47, t.code + (isOffline ? ' saved offline.' : ' completed.'));
+      }
+    }
+
+    function speakSchedule() {
+      const d = ROLE_DATA[currentRole];
+      speakText('नमस्ते ' + d.name + ', आज आपकी ड्यूटी ' + d.location + ' पर है।', currentLangObj.bcp47, 'Namaste ' + d.name + ', today your duty is at ' + d.location + '.');
+    }
+
+    function playBroadcast() {
+      speakText(ROLE_DATA[currentRole].broadcast, currentLangObj.bcp47, 'Urgent alert: ' + ROLE_DATA[currentRole].broadcast);
+    }
+
+    function toggleSahayak() {
+      const drawer = document.getElementById('sahayak-drawer');
+      drawer.classList.toggle('hidden');
+      if (!drawer.classList.contains('hidden')) {
+        askSahayak('schedule');
+      }
+    }
+
+    function closeSahayak() {
+      document.getElementById('sahayak-drawer').classList.add('hidden');
+    }
+
+    function askSahayak(intent) {
+      const qEl = document.getElementById('sahayak-user-query');
+      const aEl = document.getElementById('sahayak-ai-reply');
+      if (intent === 'sikayat_bengali') {
+        qEl.textContent = '"BH-4 এর ৩য় তলায় জল লিক হচ্ছে" [Bengali]';
+        aEl.textContent = 'টিকিট #411 তৈরি হয়েছে — [Reported in Bengali] → Water leak on BH-4 3rd floor.';
+        speakText('টিকিট #411 তৈরি হয়েছে।', 'bn-IN', 'Ticket #411 created [Reported in Bengali]: Water leak on BH-4 3rd floor.');
+      } else if (intent === 'sikayat_telugu') {
+        qEl.textContent = '"మెయిన్ గేట్ క్యూ పొడవుగా ఉంది" [Telugu]';
+        aEl.textContent = 'టికెట్ #412 పంపబడింది — [Reported in Telugu] → Long queue at Main Gate 1.';
+        speakText('టికెట్ #412 పంపబడింది.', 'te-IN', 'Ticket #412 routed [Reported in Telugu]: Long queue at Main Gate 1.');
+      } else {
+        const d = ROLE_DATA[currentRole];
+        qEl.textContent = '"आज मेरी ड्यूटी कहाँ लगी है?"';
+        aEl.textContent = `नमस्ते ${d.name} जी! आज आपकी ड्यूटी ${d.location} (${d.time}) में है।`;
+        speakText(aEl.textContent, currentLangObj.bcp47, `Namaste ${d.name}! Today your duty is at ${d.location} (${d.time}).`);
+      }
+    }
+
+    render();
+  </script>
+
+
+</body></html>
