@@ -162,15 +162,15 @@ export function translateIssueToHindiAndEnglish(
     return {
       hindiText: trimmed,
       englishText: stillHasDevanagari
-        ? `Worker Issue Reported (Hindi): ${trimmed}`
-        : `Worker Issue: ${cleanEn}`,
+        ? 'Translating Hindi speech to English...'
+        : cleanEn,
     };
   }
 
   if (containsNonLatinScript(trimmed)) {
     return {
-      hindiText: `कर्मचारी समस्या (${sourceLangCode.toUpperCase()}): ${trimmed}`,
-      englishText: `Worker Issue (${sourceLangCode.toUpperCase()}): ${trimmed}`,
+      hindiText: 'हिंदी अनुवाद तैयार हो रहा है...',
+      englishText: 'Translating speech to English...',
     };
   }
 
@@ -181,11 +181,169 @@ export function translateIssueToHindiAndEnglish(
   }
   const hindiText =
     hiApprox === trimmed
-      ? `कर्मचारी सूचना: ${trimmed}`
-      : `कर्मचारी समस्या: ${hiApprox}`;
+      ? 'हिंदी अनुवाद तैयार हो रहा है...'
+      : hiApprox;
 
   return {
     hindiText,
     englishText: trimmed,
   };
+}
+
+function detectSourceLangCode(text: string, hintCode: string): string {
+  if (/[\u0900-\u097F]/.test(text)) return 'hi';
+  if (/[\u0A00-\u0A7F]/.test(text)) return 'pa';
+  if (/[\u0980-\u09FF]/.test(text)) return 'bn';
+  if (/[\u0C00-\u0C7F]/.test(text)) return 'te';
+  const cleanHint = (hintCode || '').split('-')[0].toLowerCase();
+  if (cleanHint === 'hi' || cleanHint === 'pa' || cleanHint === 'bn' || cleanHint === 'te' || cleanHint === 'en') {
+    return cleanHint;
+  }
+  return 'hi';
+}
+
+async function fetchMyMemoryTranslation(text: string, from: string, to: string): Promise<string> {
+  if (from === to) return text.trim();
+  const res = await fetch(
+    `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${encodeURIComponent(`${from}|${to}`)}`
+  );
+  if (!res.ok) {
+    throw new Error(`MyMemory HTTP ${res.status}`);
+  }
+  const data = (await res.json()) as {
+    responseData?: { translatedText?: string };
+    matches?: Array<{ translation?: string }>;
+  };
+  const translated =
+    data.responseData?.translatedText?.trim() ||
+    data.matches?.[0]?.translation?.trim() ||
+    '';
+  if (!translated) {
+    throw new Error('Empty MyMemory translation');
+  }
+  return translated;
+}
+
+async function translateWithMyMemoryClient(
+  text: string,
+  sourceLangCode: string
+): Promise<{ hindiText: string; englishText: string }> {
+  const src = detectSourceLangCode(text, sourceLangCode);
+  if (src === 'hi') {
+    const englishText = await fetchMyMemoryTranslation(text, 'hi', 'en');
+    return { hindiText: text.trim(), englishText };
+  }
+  if (src === 'en') {
+    const hindiText = await fetchMyMemoryTranslation(text, 'en', 'hi');
+    return { hindiText, englishText: text.trim() };
+  }
+  const [hindiText, englishText] = await Promise.all([
+    fetchMyMemoryTranslation(text, src, 'hi'),
+    fetchMyMemoryTranslation(text, src, 'en'),
+  ]);
+  return { hindiText, englishText };
+}
+
+async function translateViaClientViteGeminiKey(
+  text: string,
+  sourceLangName: string,
+  sourceLangCode: string
+): Promise<{ hindiText: string; englishText: string } | null> {
+  const viteKey = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env
+    ?.VITE_GEMINI_API_KEY?.trim();
+  if (!viteKey) return null;
+
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(viteKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `Translate this worker issue into strict JSON {"hindi": "<clean Hindi Devanagari text>", "english": "<natural English translation>"}. Source language: ${sourceLangName || sourceLangCode}. Input: "${text}"`,
+              },
+            ],
+          },
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+        },
+      }),
+    }
+  );
+
+  if (!response.ok) return null;
+  const payload = (await response.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+  };
+  const rawText = payload.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || '';
+  if (!rawText) return null;
+
+  const parsed = JSON.parse(rawText) as { hindi?: string; english?: string };
+  const hindiText = parsed.hindi?.trim() || '';
+  const englishText = parsed.english?.trim() || '';
+  if (!hindiText || !englishText || containsDevanagari(englishText)) {
+    return null;
+  }
+  return { hindiText, englishText };
+}
+
+export async function translateIssueWithGemini(params: {
+  text: string;
+  sourceLangName: string;
+  sourceLangCode: string;
+}): Promise<{ hindiText: string; englishText: string }> {
+  const trimmed = params.text.trim();
+  if (!trimmed) {
+    throw new Error('Issue text is empty.');
+  }
+
+  // 1. Try server-side Gemini + server MyMemory fallback route
+  try {
+    const response = await fetch('/api/translate-issue', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: trimmed,
+        sourceLangName: params.sourceLangName,
+        sourceLangCode: params.sourceLangCode,
+      }),
+    });
+
+    const payload = (await response.json().catch(() => ({}))) as {
+      hindi?: string;
+      english?: string;
+      hindiText?: string;
+      englishText?: string;
+    };
+
+    const hi = (payload.hindi || payload.hindiText || '').trim();
+    const en = (payload.english || payload.englishText || '').trim();
+    if (response.ok && hi && en && !containsDevanagari(en)) {
+      return { hindiText: hi, englishText: en };
+    }
+  } catch {
+    // Static Vite/Vercel environment without Express backend -> fall through to client fallbacks
+  }
+
+  // 2. Try VITE_GEMINI_API_KEY if configured in static deployment
+  try {
+    const clientGemini = await translateViaClientViteGeminiKey(
+      trimmed,
+      params.sourceLangName,
+      params.sourceLangCode
+    );
+    if (clientGemini) {
+      return clientGemini;
+    }
+  } catch {
+    // Fall through cleanly to MyMemory
+  }
+
+  // 3. Automatic free MyMemory fallback (never echoes raw Hindi into EN:)
+  return translateWithMyMemoryClient(trimmed, params.sourceLangCode);
 }

@@ -13,13 +13,21 @@ import {
   Nfc,
   Send,
   Speech,
+  Square,
   Volume2,
   X,
 } from 'lucide-react';
 import { useCampus } from '../context/CampusContext';
 import { formatFullISTStamp } from '../data/sahayakData';
-import { translateIssueToHindiAndEnglish } from '../utils/issueTranslator';
-import { RecognitionHandle, isSpeechRecognitionSupported, startSpeechRecognition } from '../utils/speech';
+import {
+  translateIssueToHindiAndEnglish,
+  translateIssueWithGemini,
+} from '../utils/issueTranslator';
+import {
+  ContinuousRecognitionHandle,
+  isSpeechRecognitionSupported,
+  startContinuousSpeechRecognition,
+} from '../utils/speech';
 import { BilingualSubtitleBar } from './BilingualSubtitleBar';
 import { ProofCameraModal } from './ProofCameraModal';
 
@@ -33,7 +41,6 @@ export const DutyTabScreen: React.FC = () => {
     tasks,
     verifyTaskProof,
     submitTaskForWardenApproval,
-    voiceTickets,
     submitBolkeSikayat,
     studentComplaints,
     resolveStudentComplaint,
@@ -55,24 +62,44 @@ export const DutyTabScreen: React.FC = () => {
   } | null>(null);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [isListening, setIsListening] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const [recognitionMsg, setRecognitionMsg] = useState<string | null>(null);
-  const [customIssueText, setCustomIssueText] = useState('');
+  const [translationError, setTranslationError] = useState<string | null>(null);
+  const [isTranslating, setIsTranslating] = useState(false);
+  const [isSendingIssue, setIsSendingIssue] = useState(false);
+
+  const [issueTranscript, setIssueTranscript] = useState('');
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [liveHindiCaption, setLiveHindiCaption] = useState('"अपनी समस्या बोलकर बताएं"');
   const [liveEnglishCaption, setLiveEnglishCaption] = useState(
-    'Speak or type your issue to send in Hindi & English to the Hostel Warden.'
+    'Tap Start Recording to speak in your language, or type below.'
   );
 
-  const recognitionRef = useRef<RecognitionHandle | null>(null);
+  const continuousRecRef = useRef<ContinuousRecognitionHandle | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const latestAudioUrlRef = useRef<string | undefined>(undefined);
+  const translatedSourceRef = useRef<string>('');
+  const geminiTranslationRef = useRef<{ hindiText: string; englishText: string } | null>(null);
+  const issueTranscriptRef = useRef<string>('');
+  const interimTranscriptRef = useRef<string>('');
+
+  useEffect(() => {
+    issueTranscriptRef.current = issueTranscript;
+  }, [issueTranscript]);
+
+  useEffect(() => {
+    interimTranscriptRef.current = interimTranscript;
+  }, [interimTranscript]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
       setLiveStampIST(formatFullISTStamp());
     }, 1000);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      continuousRecRef.current?.stop();
+    };
   }, []);
 
   if (!workerProfile) return null;
@@ -85,8 +112,6 @@ export const DutyTabScreen: React.FC = () => {
       c.status !== 'Pending Warden Review' &&
       (c.assignedHostel === workerProfile.hostel || c.assignedRole === workerProfile.role)
   );
-
-  const myTickets = voiceTickets.filter((t) => t.workerId === workerProfile.staffId);
 
   const handleSpeakDuty = () => {
     speak(
@@ -147,29 +172,73 @@ export const DutyTabScreen: React.FC = () => {
     }
   };
 
+  const runGeminiBilingualTranslation = async (
+    textToTranslate: string
+  ): Promise<{ hindiText: string; englishText: string } | null> => {
+    const clean = textToTranslate.trim();
+    if (!clean) return null;
+
+    if (translatedSourceRef.current === clean && geminiTranslationRef.current) {
+      return geminiTranslationRef.current;
+    }
+
+    setIsTranslating(true);
+    setTranslationError(null);
+    try {
+      const translated = await translateIssueWithGemini({
+        text: clean,
+        sourceLangName: currentLang.name.replace(' (Default)', ''),
+        sourceLangCode: currentLang.code,
+      });
+      translatedSourceRef.current = clean;
+      geminiTranslationRef.current = translated;
+      setLiveHindiCaption(translated.hindiText);
+      setLiveEnglishCaption(translated.englishText);
+      setLiveSubtitle(translated.hindiText, translated.englishText, false);
+      return translated;
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Could not translate with Gemini right now.';
+      setTranslationError(msg);
+      return null;
+    } finally {
+      setIsTranslating(false);
+    }
+  };
+
   const handleToggleVoiceDrawer = () => {
     setDrawerOpen((prev) => {
       const next = !prev;
       if (next) {
-        const hi = `नमस्ते ${workerProfile.name} जी! अपनी समस्या बोलकर बताएं।`;
-        const en = `Namaste ${workerProfile.name}! Speak your issue aloud in ${currentLang.native}.`;
-        setLiveHindiCaption(hi);
-        setLiveEnglishCaption(en);
-        speak(hi, en, currentLang.bcp47);
+        setRecognitionMsg(null);
+        setTranslationError(null);
+        if (!issueTranscript.trim()) {
+          const hi = `नमस्ते ${workerProfile.name} जी! माइक दबाकर अपनी समस्या बोलें।`;
+          const en = `Namaste ${workerProfile.name}! Tap Start Recording and speak in ${currentLang.native}.`;
+          setLiveHindiCaption(hi);
+          setLiveEnglishCaption(en);
+          speak(hi, en, currentLang.bcp47);
+        }
       } else {
-        recognitionRef.current?.stop();
+        continuousRecRef.current?.stop();
+        continuousRecRef.current = null;
         stopAudioRecording();
-        setIsListening(false);
+        setIsRecording(false);
+        setInterimTranscript('');
       }
       return next;
     });
   };
 
-  const handleLiveVoiceDictation = async () => {
-    if (isListening) {
-      recognitionRef.current?.stop();
+  const handleToggleRecording = async () => {
+    // Manual Stop Recording tapped by worker
+    if (isRecording) {
+      setIsRecording(false);
+      continuousRecRef.current?.stop();
+      continuousRecRef.current = null;
       await stopAudioRecording();
-      setIsListening(false);
       return;
     }
 
@@ -179,78 +248,117 @@ export const DutyTabScreen: React.FC = () => {
     }
 
     setRecognitionMsg(null);
-    setIsListening(true);
+    setTranslationError(null);
+    setIsRecording(true);
     await startOptionalAudioCapture();
 
-    recognitionRef.current = startSpeechRecognition(
-      currentLang.bcp47,
-      async (finalTranscript) => {
-        setIsListening(false);
-        const audioUrl = await stopAudioRecording();
-        const { hindiText, englishText } = translateIssueToHindiAndEnglish(
-          finalTranscript,
-          currentLang.code
-        );
-        setLiveHindiCaption(hindiText);
-        setLiveEnglishCaption(englishText);
-
-        const ticket = submitBolkeSikayat({
-          nativeText: finalTranscript,
-          hindiText,
-          englishText,
-          languageName: currentLang.name.replace(' (Default)', ''),
-          languageCode: currentLang.bcp47,
-          audioUrl,
-        });
-
-        speak(
-          `शिकायत #${ticket.id} दर्ज हो गई। वार्डन को हिंदी और अंग्रेजी में भेज दी गई है।`,
-          `Issue #${ticket.id} logged in Hindi & English for Warden review.`,
-          currentLang.bcp47
-        );
+    continuousRecRef.current = startContinuousSpeechRecognition({
+      bcp47: currentLang.bcp47,
+      initialText: issueTranscriptRef.current,
+      onUpdate: ({ finalizedText, interimText, combinedText }) => {
+        setIssueTranscript(finalizedText);
+        setInterimTranscript(interimText);
+        if (combinedText.trim()) {
+          const preview = translateIssueToHindiAndEnglish(combinedText, currentLang.code);
+          setLiveHindiCaption(preview.hindiText);
+          setLiveEnglishCaption(preview.englishText);
+          setLiveSubtitle(preview.hindiText, preview.englishText, true);
+        }
       },
-      async (err) => {
-        setIsListening(false);
-        await stopAudioRecording();
+      onError: (err) => {
+        setIsRecording(false);
         setRecognitionMsg(err);
       },
-      () => {
-        setIsListening(false);
+      onStopped: async (finalText) => {
+        setIsRecording(false);
+        setInterimTranscript('');
+        const cleaned = (finalText || issueTranscriptRef.current).trim();
+        if (cleaned) {
+          setIssueTranscript(cleaned);
+          await runGeminiBilingualTranslation(cleaned);
+        }
       },
-      (interimTranscript) => {
-        const { hindiText, englishText } = translateIssueToHindiAndEnglish(
-          interimTranscript,
-          currentLang.code
-        );
-        setLiveHindiCaption(hindiText);
-        setLiveEnglishCaption(englishText);
-        setLiveSubtitle(hindiText, englishText, true);
-      }
-    );
+    });
   };
 
-  const handleSubmitCustomIssue = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = customIssueText.trim();
-    if (!trimmed) return;
+  useEffect(() => {
+    if (!drawerOpen || isRecording) return;
+    const clean = issueTranscript.trim();
+    if (!clean || translatedSourceRef.current === clean) return;
 
-    const { hindiText, englishText } = translateIssueToHindiAndEnglish(trimmed, currentLang.code);
-    setLiveHindiCaption(hindiText);
-    setLiveEnglishCaption(englishText);
+    const timer = window.setTimeout(() => {
+      void runGeminiBilingualTranslation(clean);
+    }, 650);
 
-    const ticket = submitBolkeSikayat({
-      nativeText: trimmed,
-      hindiText,
-      englishText,
-      languageName: currentLang.name,
-      languageCode: currentLang.bcp47,
-    });
-    setCustomIssueText('');
-    speak(
-      `शिकायत #${ticket.id} वार्डन को भेज दी गई है।`,
-      `Issue #${ticket.id} sent to Warden.`,
-      currentLang.bcp47
-    );
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [drawerOpen, isRecording, issueTranscript]);
+
+  const handleEditableTranscriptChange = (val: string) => {
+    setIssueTranscript(val);
+    setTranslationError(null);
+    if (val.trim()) {
+      const preview = translateIssueToHindiAndEnglish(val, currentLang.code);
+      setLiveHindiCaption(preview.hindiText);
+      setLiveEnglishCaption(preview.englishText);
+    } else {
+      setLiveHindiCaption('"अपनी समस्या बोलकर बताएं"');
+      setLiveEnglishCaption('Tap Start Recording to speak in your language, or type below.');
+    }
+  };
+
+  const handleSendIssueToWarden = async () => {
+    const mergedNative = [issueTranscriptRef.current.trim(), interimTranscriptRef.current.trim()]
+      .filter(Boolean)
+      .join(' ')
+      .trim();
+
+    if (!mergedNative || isSendingIssue) return;
+
+    setIsSendingIssue(true);
+    setTranslationError(null);
+
+    try {
+      if (isRecording) {
+        setIsRecording(false);
+        continuousRecRef.current?.stop();
+        continuousRecRef.current = null;
+      }
+
+      const audioUrl = await stopAudioRecording();
+      setInterimTranscript('');
+      setIssueTranscript(mergedNative);
+
+      const geminiTranslated = await runGeminiBilingualTranslation(mergedNative);
+      if (!geminiTranslated) {
+        setIsSendingIssue(false);
+        return;
+      }
+
+      const ticket = submitBolkeSikayat({
+        nativeText: mergedNative,
+        hindiText: geminiTranslated.hindiText,
+        englishText: geminiTranslated.englishText,
+        languageName: currentLang.name.replace(' (Default)', ''),
+        languageCode: currentLang.bcp47,
+        audioUrl,
+      });
+
+      setIssueTranscript('');
+      setInterimTranscript('');
+      translatedSourceRef.current = '';
+      geminiTranslationRef.current = null;
+      latestAudioUrlRef.current = undefined;
+      setDrawerOpen(false);
+
+      speak(
+        `शिकायत #${ticket.id} वार्डन को सफलतापूर्वक भेज दी गई है।`,
+        `Issue #${ticket.id} sent to Warden.`,
+        currentLang.bcp47
+      );
+    } finally {
+      setIsSendingIssue(false);
+    }
   };
 
   const activeNfcTask = nfcModalIdx !== null ? tasks[nfcModalIdx] : null;
@@ -592,47 +700,6 @@ export const DutyTabScreen: React.FC = () => {
         </section>
       )}
 
-      {/* My Voice Issues Status Tracker */}
-      {myTickets.length > 0 && (
-        <section
-          aria-label="My reported voice issues"
-          className="bg-white border border-light-outline-variant rounded-2xl p-4 flex flex-col gap-2.5 shadow-xs"
-        >
-          <h3 className="font-title text-sm font-extrabold text-light-on-surface">
-            My Reported Issues ({myTickets.length})
-          </h3>
-          {myTickets.slice(0, 5).map((t) => (
-            <div
-              key={t.id}
-              className="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-3 flex flex-col gap-1"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[11px] font-bold text-light-primary">
-                  Ticket #{t.id} · {t.createdAtIST}
-                </span>
-                <span
-                  className={`px-2 py-0.5 rounded-full font-label text-[10px] font-bold ${
-                    t.status === 'Resolved'
-                      ? 'bg-success-container text-on-success-container'
-                      : t.status === 'In Progress' || t.status === 'Seen by Warden'
-                      ? 'bg-apricot-mist text-light-primary'
-                      : 'bg-warning-container text-on-warning-container'
-                  }`}
-                >
-                  {t.status}
-                </span>
-              </div>
-              <p className="font-body text-xs text-light-on-surface">
-                <strong className="text-light-primary">HI:</strong> {t.hindiText}
-              </p>
-              <p className="font-body text-xs text-light-on-surface-variant">
-                <strong className="text-light-on-surface">EN:</strong> {t.englishText}
-              </p>
-            </div>
-          ))}
-        </section>
-      )}
-
       {/* NFC Checkpoint Verification Modal */}
       {nfcModalIdx !== null && activeNfcTask && (
         <div
@@ -760,50 +827,70 @@ export const DutyTabScreen: React.FC = () => {
         {drawerOpen && (
           <section
             aria-label="Native voice issue reporting"
-            className="mx-3 bg-white border-2 border-lpu-orange rounded-2xl p-3.5 flex flex-col gap-2.5 shadow-2xl pointer-events-auto"
+            className="mx-3 bg-white border-2 border-lpu-orange rounded-2xl p-3.5 flex flex-col gap-2.5 shadow-2xl pointer-events-auto max-h-[75vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Speech className="w-4 h-4 text-light-primary" />
-                <p className="font-title text-sm font-bold text-light-on-surface">
-                  Report Issue ({currentLang.native})
-                </p>
+              <div className="flex items-center gap-2 min-w-0">
+                <Speech className="w-4 h-4 text-light-primary shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-title text-sm font-bold text-light-on-surface truncate">
+                    Report Issue ({currentLang.native})
+                  </p>
+                  <p className="font-mono text-[10px] font-semibold text-light-on-surface-variant truncate">
+                    {workerProfile.staffId} · {workerProfile.hostel}
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={handleToggleVoiceDrawer}
                 aria-label="Close voice drawer"
-                className="w-8 h-8 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center cursor-pointer"
+                className="w-8 h-8 rounded-full bg-light-surface-container-high text-light-on-surface flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-2.5 flex flex-col gap-1">
-              <p className="font-body text-xs text-light-on-surface">
-                <strong className="text-light-primary">HI:</strong> {liveHindiCaption}
-              </p>
-              <p className="font-body text-xs text-light-on-surface-variant">
-                <strong className="text-light-on-surface">EN:</strong> {liveEnglishCaption}
-              </p>
-            </div>
-
+            {/* Manual Start / Stop Recording Toggle */}
             <button
               type="button"
-              onClick={handleLiveVoiceDictation}
-              className={`min-h-[42px] w-full px-3 rounded-xl font-label text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                isListening
+              onClick={handleToggleRecording}
+              className={`min-h-[44px] w-full px-3 rounded-xl font-label text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors ${
+                isRecording
                   ? 'bg-light-error text-white animate-pulse'
-                  : 'bg-lpu-orange text-light-on-primary-container'
+                  : 'bg-lpu-orange text-light-on-primary-container active:scale-95'
               }`}
             >
-              <Mic className="w-4 h-4" />
-              <span>
-                {isListening
-                  ? `Listening (${currentLang.native})... Tap to Stop`
-                  : `Speak Issue in ${currentLang.native}`}
-              </span>
+              {isRecording ? (
+                <>
+                  <Square className="w-4 h-4 fill-current" />
+                  <span>Stop Recording (Done Speaking)</span>
+                </>
+              ) : (
+                <>
+                  <Mic className="w-4 h-4" />
+                  <span>
+                    {issueTranscript.trim()
+                      ? `Continue Speaking (${currentLang.native})`
+                      : `Speak Issue in ${currentLang.native}`}
+                  </span>
+                </>
+              )}
             </button>
+
+            {isRecording && (
+              <div className="rounded-xl bg-apricot-mist/60 border border-lpu-orange/40 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="font-label text-[11px] font-bold text-light-primary inline-flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-light-error animate-ping" />
+                  <span>Listening continuously ({currentLang.bcp47})...</span>
+                </span>
+                {interimTranscript && (
+                  <span className="font-body text-[11px] italic text-light-on-surface-variant truncate max-w-[170px]">
+                    “{interimTranscript}”
+                  </span>
+                )}
+              </div>
+            )}
 
             {recognitionMsg && (
               <p className="text-[11px] text-warning font-semibold flex items-center gap-1">
@@ -812,23 +899,82 @@ export const DutyTabScreen: React.FC = () => {
               </p>
             )}
 
-            <form onSubmit={handleSubmitCustomIssue} className="flex gap-1.5">
-              <input
-                type="text"
-                value={customIssueText}
-                onChange={(e) => setCustomIssueText(e.target.value)}
-                placeholder="Type issue in Hindi or English..."
-                className="min-h-[38px] flex-1 rounded-xl border border-light-outline-variant bg-light-surface-container-lowest px-3 text-xs font-body text-light-on-surface"
+            {/* Editable Transcript Review Box */}
+            <div className="flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="voice-issue-review-box"
+                  className="font-label text-[11px] font-bold text-light-on-surface-variant"
+                >
+                  Spoken / Typed Issue (Review or Edit):
+                </label>
+                {issueTranscript.trim() && !isRecording && (
+                  <button
+                    type="button"
+                    onClick={() => runGeminiBilingualTranslation(issueTranscript)}
+                    disabled={isTranslating}
+                    className="font-label text-[11px] font-bold text-light-primary underline cursor-pointer disabled:opacity-50"
+                  >
+                    {isTranslating ? 'Translating...' : 'Refresh HI / EN'}
+                  </button>
+                )}
+              </div>
+              <textarea
+                id="voice-issue-review-box"
+                rows={3}
+                value={
+                  isRecording && interimTranscript
+                    ? [issueTranscript.trim(), interimTranscript.trim()].filter(Boolean).join(' ')
+                    : issueTranscript
+                }
+                onChange={(e) => handleEditableTranscriptChange(e.target.value)}
+                readOnly={isRecording}
+                placeholder={`Speak in ${currentLang.native} or type your hostel/work issue here...`}
+                className="w-full rounded-xl border border-light-outline-variant bg-light-surface-container-lowest p-2.5 text-xs font-body text-light-on-surface resize-none focus:outline-none focus:border-lpu-orange"
               />
-              <button
-                type="submit"
-                aria-label="Send complaint"
-                className="min-h-[38px] px-3 rounded-xl bg-light-primary text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Send className="w-3.5 h-3.5" />
-                <span>Send</span>
-              </button>
-            </form>
+            </div>
+
+            {/* Live Dual Captions (Hindi + English) */}
+            <div className="rounded-xl bg-light-surface-container-low border border-light-outline-variant p-2.5 flex flex-col gap-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold text-light-primary uppercase">
+                  Live Dual Captions (Hindi + English)
+                </span>
+                {isTranslating && (
+                  <span className="font-label text-[10px] font-bold text-lpu-orange animate-pulse">
+                    Translating...
+                  </span>
+                )}
+              </div>
+              <p className="font-body text-xs text-light-on-surface leading-snug">
+                <strong className="text-light-primary">HI:</strong> {liveHindiCaption}
+              </p>
+              <p className="font-body text-xs text-light-on-surface-variant leading-snug">
+                <strong className="text-light-on-surface">EN:</strong> {liveEnglishCaption}
+              </p>
+            </div>
+
+            {translationError && (
+              <div className="rounded-xl bg-light-error-container border border-light-error/30 px-2.5 py-2 text-[11px] font-semibold text-light-on-error-container flex items-start gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                <span>{translationError}</span>
+              </div>
+            )}
+
+            {/* High-Contrast Explicit Send Issue to Warden Button */}
+            <button
+              type="button"
+              onClick={handleSendIssueToWarden}
+              disabled={(!issueTranscript.trim() && !interimTranscript.trim()) || isSendingIssue}
+              className="min-h-[46px] w-full px-4 rounded-xl bg-light-primary text-white font-label text-xs font-extrabold inline-flex items-center justify-center gap-2 shadow-sm active:scale-95 transition-all cursor-pointer disabled:bg-light-surface-container-highest disabled:text-light-on-surface-variant disabled:cursor-not-allowed disabled:active:scale-100"
+            >
+              <Send className="w-4 h-4" />
+              <span>
+                {isSendingIssue
+                  ? 'Sending Issue to Warden...'
+                  : 'Send Issue to Warden'}
+              </span>
+            </button>
           </section>
         )}
 

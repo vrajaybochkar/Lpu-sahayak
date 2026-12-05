@@ -141,6 +141,11 @@ export interface SupervisorAlert {
   translations: Record<string, string>;
   timestampIST: string;
   read: boolean;
+  voiceTicketId?: number;
+  voiceIssueStatus?: VoiceIssueStatus;
+  workerId?: string;
+  hostel?: string;
+  nativeText?: string;
 }
 
 export interface SubtitleState {
@@ -178,7 +183,7 @@ export interface FeedbackEntry {
   timestampIST: string;
 }
 
-export type VoiceIssueStatus = 'Submitted' | 'Seen by Warden' | 'In Progress' | 'Resolved';
+export type VoiceIssueStatus = 'Sent to Warden' | 'Seen by Warden' | 'In Progress' | 'Resolved';
 
 export interface VoiceTicket {
   id: number;

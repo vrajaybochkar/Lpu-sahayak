@@ -91,24 +91,44 @@ export const NotificationDrawer: React.FC = () => {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-light-primary uppercase">
+                      <span className="font-mono text-[11px] font-bold text-light-primary uppercase truncate">
                         {alert.title}
                       </span>
-                      <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                        {alert.timestampIST}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {alert.voiceIssueStatus && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-label text-[10px] font-bold ${
+                              alert.voiceIssueStatus === 'Resolved'
+                                ? 'bg-success-container text-on-success-container'
+                                : alert.voiceIssueStatus === 'In Progress' ||
+                                  alert.voiceIssueStatus === 'Seen by Warden'
+                                ? 'bg-apricot-mist text-light-primary'
+                                : 'bg-warning-container text-on-warning-container'
+                            }`}
+                          >
+                            {alert.voiceIssueStatus}
+                          </span>
+                        )}
+                        <span className="font-mono text-[10px] text-light-on-surface-variant tabular-nums">
+                          {alert.timestampIST}
+                        </span>
+                      </div>
                     </div>
 
                     <p className="font-body text-xs font-bold text-light-on-surface leading-snug">
-                      {alert.englishText}
+                      <strong className="text-light-primary">HI:</strong> {nativeLine}
                     </p>
                     <p className="font-body text-xs text-light-on-surface-variant leading-snug">
-                      {nativeLine}
+                      <strong className="text-light-on-surface">EN:</strong> {alert.englishText}
                     </p>
 
                     <div className="flex items-center justify-between pt-1">
                       <span className="font-label text-[11px] font-semibold text-light-on-surface-variant">
-                        {alert.read ? 'Heard / Read' : 'New Message'}
+                        {alert.voiceIssueStatus
+                          ? `Status: ${alert.voiceIssueStatus}`
+                          : alert.read
+                          ? 'Heard / Read'
+                          : 'New Message'}
                       </span>
                       <button
                         type="button"
@@ -125,51 +145,52 @@ export const NotificationDrawer: React.FC = () => {
             )}
           </div>
 
-          {/* Worker Mic-Raised Issues (Warden Status Tracker) */}
-          <section className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant">
-            <div className="flex items-center gap-1.5">
-              <Mic className="w-3.5 h-3.5 text-lpu-orange" />
-              <h3 className="font-title text-xs font-extrabold text-light-on-surface uppercase tracking-wide">
-                My Voice Issues Sent to Warden ({myTickets.length})
-              </h3>
-            </div>
+          {/* Legacy Voice Issues not yet linked to Supervisor Alerts */}
+          {myTickets.some((t) => !alerts.some((a) => a.voiceTicketId === t.id)) && (
+            <section className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant">
+              <div className="flex items-center gap-1.5">
+                <Mic className="w-3.5 h-3.5 text-lpu-orange" />
+                <h3 className="font-title text-xs font-extrabold text-light-on-surface uppercase tracking-wide">
+                  Earlier Voice Issues Sent to Warden
+                </h3>
+              </div>
 
-            {myTickets.length === 0 ? (
-              <p className="font-body text-xs text-light-on-surface-variant px-1">
-                No issues raised from mic yet.
-              </p>
-            ) : (
-              myTickets.map((t) => (
-                <article
-                  key={t.id}
-                  className="rounded-xl border border-light-outline-variant bg-light-surface-container-low p-3 flex flex-col gap-1"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold text-light-primary">
-                      Issue #{t.id} · {t.updatedAtIST || t.createdAtIST}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full font-label text-[10px] font-bold ${
-                        t.status === 'Resolved'
-                          ? 'bg-success-container text-on-success-container'
-                          : t.status === 'In Progress' || t.status === 'Seen by Warden'
-                          ? 'bg-apricot-mist text-light-primary'
-                          : 'bg-warning-container text-on-warning-container'
-                      }`}
-                    >
-                      {t.status}
-                    </span>
-                  </div>
-                  <p className="font-body text-xs text-light-on-surface">
-                    <strong className="text-light-primary">HI:</strong> {t.hindiText}
-                  </p>
-                  <p className="font-body text-xs text-light-on-surface-variant">
-                    <strong className="text-light-on-surface">EN:</strong> {t.englishText}
-                  </p>
-                </article>
-              ))
-            )}
-          </section>
+              {myTickets
+                .filter((t) => !alerts.some((a) => a.voiceTicketId === t.id))
+                .map((t) => (
+                  <article
+                    key={t.id}
+                    className="rounded-xl border border-light-outline-variant bg-light-surface-container-low p-3 flex flex-col gap-1"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-light-primary">
+                        Issue #{t.id} · {t.workerId} · {t.hostel}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full font-label text-[10px] font-bold ${
+                          t.status === 'Resolved'
+                            ? 'bg-success-container text-on-success-container'
+                            : t.status === 'In Progress' || t.status === 'Seen by Warden'
+                            ? 'bg-apricot-mist text-light-primary'
+                            : 'bg-warning-container text-on-warning-container'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="font-mono text-[10px] text-light-on-surface-variant">
+                      {t.updatedAtIST || t.createdAtIST}
+                    </p>
+                    <p className="font-body text-xs text-light-on-surface">
+                      <strong className="text-light-primary">HI:</strong> {t.hindiText}
+                    </p>
+                    <p className="font-body text-xs text-light-on-surface-variant">
+                      <strong className="text-light-on-surface">EN:</strong> {t.englishText}
+                    </p>
+                  </article>
+                ))}
+            </section>
+          )}
         </div>
       </div>
     </div>

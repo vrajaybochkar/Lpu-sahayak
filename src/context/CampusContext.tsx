@@ -62,6 +62,8 @@ const LS_HAPPENINGS = 'sahayak_happenings';
 const LS_RELIEF_LOGS = 'sahayak_relief_logs';
 const LS_ALERTS = 'sahayak_supervisor_alerts';
 const SS_IS_SESSION_ACTIVE = 'isSessionActive';
+const SS_ACTIVE_VIEW = 'lpu_active_view';
+const SS_LAST_BOTTOM_TAB = 'lpu_last_bottom_tab';
 const SESSION_IDLE_TIMEOUT_MS = 245 * 1000; // 245 seconds (~240-250s)
 
 interface PersistedTaskState {
@@ -341,7 +343,11 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     () => readJsonFromStorage<SubmittedTaskApprovalItem[]>(LS_TASK_APPROVALS, [])
   );
   const [voiceTickets, setVoiceTickets] = useState<VoiceTicket[]>(() =>
-    readJsonFromStorage<VoiceTicket[]>(LS_VOICE_TICKETS, [])
+    readJsonFromStorage<VoiceTicket[]>(LS_VOICE_TICKETS, []).map((t) => ({
+      ...t,
+      status:
+        (t.status as string) === 'Submitted' ? ('Sent to Warden' as VoiceIssueStatus) : t.status,
+    }))
   );
   const [studentComplaints, setStudentComplaints] = useState<StudentComplaint[]>(() =>
     readJsonFromStorage<StudentComplaint[]>(LS_STUDENT_COMPLAINTS, [])
@@ -390,8 +396,35 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const clearSessionLockNotice = useCallback(() => setSessionLockNotice(null), []);
   const lastActiveMsRef = useRef<number>(Date.now());
 
-  const [activeView, setActiveView] = useState<AppView>('duty');
-  const [lastBottomTab, setLastBottomTab] = useState<BottomTab>('duty');
+  const [activeView, setActiveView] = useState<AppView>(() => {
+    try {
+      const saved = sessionStorage.getItem(SS_ACTIVE_VIEW) as AppView | null;
+      if (
+        saved === 'duty' ||
+        saved === 'attendance' ||
+        saved === 'happenings' ||
+        saved === 'relief' ||
+        saved === 'feedback' ||
+        saved === 'settings'
+      ) {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'duty';
+  });
+  const [lastBottomTab, setLastBottomTab] = useState<BottomTab>(() => {
+    try {
+      const saved = sessionStorage.getItem(SS_LAST_BOTTOM_TAB) as BottomTab | null;
+      if (saved === 'duty' || saved === 'attendance' || saved === 'happenings') {
+        return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'duty';
+  });
   const [isMenuDrawerOpen, setIsMenuDrawerOpen] = useState<boolean>(false);
   const [isNotifDrawerOpen, setIsNotifDrawerOpen] = useState<boolean>(false);
 
@@ -456,24 +489,23 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     document.documentElement.lang = currentLang.code;
   }, [currentLang]);
 
-  // Mobile Recent-Apps swipe / page lifecycle guard: clear sessionStorage isSessionActive on non-persisted pagehide
   useEffect(() => {
-    const handlePageHide = (event: PageTransitionEvent) => {
-      if (!event.persisted) {
-        try {
-          sessionStorage.removeItem(SS_IS_SESSION_ACTIVE);
-        } catch {
-          // ignore
-        }
-      }
-    };
-    window.addEventListener('pagehide', handlePageHide);
-    return () => {
-      window.removeEventListener('pagehide', handlePageHide);
-    };
-  }, []);
+    try {
+      sessionStorage.setItem(SS_ACTIVE_VIEW, activeView);
+    } catch {
+      // ignore
+    }
+  }, [activeView]);
 
-  // 245-second inactivity / background lock + sessionStorage guard (never stored in localStorage)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(SS_LAST_BOTTOM_TAB, lastBottomTab);
+    } catch {
+      // ignore
+    }
+  }, [lastBottomTab]);
+
+  // 245-second inactivity / background lock relying strictly on native sessionStorage persistence (never localStorage)
   useEffect(() => {
     if (!isLoggedIn) return;
 
@@ -527,7 +559,6 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     window.addEventListener('keydown', onUserActivity, { passive: true });
     window.addEventListener('touchstart', onUserActivity, { passive: true });
     window.addEventListener('scroll', onUserActivity, { passive: true });
-    window.addEventListener('pageshow', checkSessionExpired);
     document.addEventListener('visibilitychange', onVisibilityChange);
     const intervalId = window.setInterval(checkSessionExpired, 5000);
 
@@ -536,7 +567,6 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       window.removeEventListener('keydown', onUserActivity);
       window.removeEventListener('touchstart', onUserActivity);
       window.removeEventListener('scroll', onUserActivity);
-      window.removeEventListener('pageshow', checkSessionExpired);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.clearInterval(intervalId);
     };
@@ -1504,24 +1534,59 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }): VoiceTicket => {
       const nextId =
         voiceTickets.reduce((max, t) => Math.max(max, t.id), 100) + 1;
+      const nowIST = formatFullISTStamp();
+      const workerId = workerProfile?.staffId || 'WORKER';
+      const hostel = workerProfile?.hostel || activeAssignedZone || 'LPU Campus';
 
       const ticket: VoiceTicket = {
         id: nextId,
-        workerId: workerProfile?.staffId || 'WORKER',
+        workerId,
         workerName: workerProfile?.name || 'LPU Staff',
         workerRole: workerProfile?.role || 'Housekeeping Staff',
-        hostel: workerProfile?.hostel || activeAssignedZone || 'LPU Campus',
+        hostel,
         languageName,
         languageCode,
         nativeText,
         hindiText,
         englishText,
         audioUrl,
-        status: 'Submitted',
-        createdAtIST: formatFullISTStamp(),
+        status: 'Sent to Warden',
+        createdAtIST: nowIST,
       };
 
       setVoiceTickets((prev) => [ticket, ...prev]);
+
+      // Add entry to Supervisor Alerts (unread -> increments Bell badge) so worker tracks live status
+      const supervisorIssueAlert: SupervisorAlert = {
+        id: `issue-${nextId}`,
+        voiceTicketId: nextId,
+        voiceIssueStatus: 'Sent to Warden',
+        workerId,
+        hostel,
+        nativeText,
+        title: `Issue #${nextId} · ${workerId} · ${hostel}`,
+        englishText,
+        translations: {
+          hi: hindiText,
+          en: englishText,
+        },
+        timestampIST: nowIST,
+        read: false,
+      };
+      setAlerts((prev) => [supervisorIssueAlert, ...prev]);
+
+      // Brief toast confirmation banner: "Issue sent to Warden"
+      setActiveToastAlert({
+        ...supervisorIssueAlert,
+        title: 'Issue sent to Warden',
+        englishText: 'Issue sent to Warden',
+      });
+      if (soundEnabled) playNotificationChime();
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setActiveToastAlert(null);
+        toastTimerRef.current = null;
+      }, 4000);
 
       setSubtitle({
         nativeText: hindiText,
@@ -1533,7 +1598,7 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
       return ticket;
     },
-    [activeAssignedZone, voiceTickets, workerProfile]
+    [activeAssignedZone, soundEnabled, voiceTickets, workerProfile]
   );
 
   const updateVoiceTicketStatus = useCallback(
@@ -1543,8 +1608,16 @@ export const CampusProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         prev.map((t) => (t.id === ticketId ? { ...t, status, updatedAtIST: nowIST } : t))
       );
 
+      setAlerts((prev) =>
+        prev.map((a) =>
+          a.voiceTicketId === ticketId
+            ? { ...a, voiceIssueStatus: status, timestampIST: nowIST }
+            : a
+        )
+      );
+
       const statusHindiMap: Record<VoiceIssueStatus, string> = {
-        Submitted: 'दर्ज किया गया',
+        'Sent to Warden': 'वार्डन को भेज दिया गया है',
         'Seen by Warden': 'वार्डन ने देख लिया है',
         'In Progress': 'कार्य प्रगति पर है',
         Resolved: 'समस्या हल हो गई है',
