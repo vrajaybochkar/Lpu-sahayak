@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, ImagePlus, RotateCcw, X } from 'lucide-react';
+import { Camera, CheckCircle2, RotateCcw, X } from 'lucide-react';
 import { formatFullISTStamp } from '../data/sahayakData';
 import { GpsLocationState, TaskItem, WorkerProfile } from '../types/sahayak';
 
 interface ProofCameraModalProps {
   task: TaskItem;
+  phase: 'Before Work' | 'After Work';
   worker: WorkerProfile;
   gpsState: GpsLocationState;
   onClose: () => void;
@@ -17,10 +18,11 @@ function burnWatermarkOnCanvas(params: {
   sourceHeight: number;
   worker: WorkerProfile;
   task: TaskItem;
+  phase: 'Before Work' | 'After Work';
   gpsState: GpsLocationState;
   capturedAtIST: string;
 }): string {
-  const { source, sourceWidth, sourceHeight, worker, task, gpsState, capturedAtIST } = params;
+  const { source, sourceWidth, sourceHeight, worker, task, phase, gpsState, capturedAtIST } = params;
 
   const maxWidth = 960;
   const scale = sourceWidth > maxWidth ? maxWidth / sourceWidth : 1;
@@ -35,10 +37,9 @@ function burnWatermarkOnCanvas(params: {
 
   ctx.drawImage(source, 0, 0, width, height);
 
-  // Tamper-proof Geo-Time Watermark badge in bottom-right corner
   const lines = [
-    `${worker.staffId} · ${worker.name}`,
-    `${task.code} · ${task.zone || 'LPU Campus'}`,
+    `${worker.staffId} · ${worker.name} [${phase.toUpperCase()}]`,
+    `${task.code} · ${task.zone || worker.hostel}`,
     `${capturedAtIST}`,
     `GPS: ${gpsState.lat.toFixed(4)}° N, ${gpsState.lng.toFixed(4)}° E`,
   ];
@@ -61,26 +62,22 @@ function burnWatermarkOnCanvas(params: {
   const boxX = width - boxWidth - margin;
   const boxY = height - boxHeight - margin;
 
-  // Dark translucent card
   ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
   ctx.beginPath();
   ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 10);
   ctx.fill();
 
-  // LPU Saffron left accent bar
   ctx.fillStyle = '#F37021';
   ctx.beginPath();
   ctx.roundRect(boxX, boxY, 5, boxHeight, [10, 0, 0, 10]);
   ctx.fill();
 
-  // Subtle border
   ctx.strokeStyle = 'rgba(243, 112, 33, 0.65)';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.roundRect(boxX, boxY, boxWidth, boxHeight, 10);
   ctx.stroke();
 
-  // Watermark text lines
   ctx.textBaseline = 'top';
   lines.forEach((line, idx) => {
     ctx.fillStyle = idx === 0 ? '#FDBA74' : '#F8FAFC';
@@ -96,6 +93,7 @@ function burnWatermarkOnCanvas(params: {
 
 export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
   task,
+  phase,
   worker,
   gpsState,
   onClose,
@@ -109,7 +107,6 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const stopCamera = useCallback(() => {
     if (streamRef.current) {
@@ -122,7 +119,7 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
   const startRearCamera = useCallback(async () => {
     stopCamera();
     if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setCameraStatusMsg('Live viewfinder unavailable — tap Device Camera below.');
+      setCameraStatusMsg('Live rear camera unavailable — allow camera access.');
       return;
     }
 
@@ -149,7 +146,7 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
       }, 80);
     } catch {
       setStreamActive(false);
-      setCameraStatusMsg('Camera permission blocked — tap Device Camera / Upload below.');
+      setCameraStatusMsg('Camera permission needed — allow camera access and tap Retry Camera.');
     }
   }, [stopCamera]);
 
@@ -178,6 +175,7 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
       sourceHeight: video.videoHeight,
       worker,
       task,
+      phase,
       gpsState,
       capturedAtIST: stamp,
     });
@@ -187,37 +185,6 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
       setCapturedUrl(dataUrl);
       stopCamera();
     }
-  };
-
-  const handleNativeCameraFile = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const objectUrl = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const stamp = formatFullISTStamp();
-      const dataUrl = burnWatermarkOnCanvas({
-        source: img,
-        sourceWidth: img.naturalWidth || 960,
-        sourceHeight: img.naturalHeight || 720,
-        worker,
-        task,
-        gpsState,
-        capturedAtIST: stamp,
-      });
-      URL.revokeObjectURL(objectUrl);
-      if (dataUrl) {
-        setCapturedAtIST(stamp);
-        setCapturedUrl(dataUrl);
-        stopCamera();
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl);
-    };
-    img.src = objectUrl;
-    e.target.value = '';
   };
 
   const handleRetake = () => {
@@ -238,10 +205,10 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
         <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-bold text-light-primary uppercase truncate">
-              {task.code} · PROOF OF WORK
+              {task.code} · {phase.toUpperCase()} PROOF
             </p>
             <h3 id="camera-proof-title" className="font-title text-base font-extrabold text-light-on-surface truncate">
-              {capturedUrl ? 'Verify Watermarked Proof' : 'Capture Proof Photo'}
+              {capturedUrl ? `Verify ${phase} Photo` : `Capture ${phase} Photo`}
             </h3>
           </div>
           <button
@@ -262,7 +229,7 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
           {capturedUrl ? (
             <img
               src={capturedUrl}
-              alt={`Watermarked proof for ${task.code}`}
+              alt={`${phase} watermarked proof for ${task.code}`}
               className="w-full h-full object-cover"
             />
           ) : (
@@ -277,7 +244,6 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
                 />
               )}
 
-              {/* Viewfinder HUD Overlay */}
               {!streamActive && (
                 <div className="flex flex-col items-center justify-center gap-2 p-4 text-center text-white">
                   <Camera className="w-10 h-10 text-lpu-orange" />
@@ -285,13 +251,11 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
                 </div>
               )}
 
-              {/* Corner Viewfinder Brackets */}
               <div className="pointer-events-none absolute inset-3 border border-white/25 rounded-xl" />
 
-              {/* Live Geo-Time Preview HUD */}
               <div className="pointer-events-none absolute bottom-2 left-2 right-2 rounded-xl bg-slate-950/75 px-2.5 py-1.5 text-[10px] font-mono text-white flex flex-col gap-0.5 border border-lpu-orange/40">
                 <span className="font-bold text-orange-300 truncate">
-                  {worker.staffId} · {worker.name}
+                  {worker.staffId} · {worker.name} [{phase}]
                 </span>
                 <span className="truncate">
                   {gpsState.lat.toFixed(4)}° N, {gpsState.lng.toFixed(4)}° E · {liveIST}
@@ -300,16 +264,6 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
             </>
           )}
         </div>
-
-        {/* Hidden Native Rear Camera Fallback Input */}
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          capture="environment"
-          onChange={handleNativeCameraFile}
-          className="hidden"
-        />
 
         {/* Controls */}
         {capturedUrl ? (
@@ -329,35 +283,31 @@ export const ProofCameraModal: React.FC<ProofCameraModalProps> = ({
                 className="min-h-[48px] flex-1 px-4 rounded-xl bg-success text-white font-label text-sm font-extrabold inline-flex items-center justify-center gap-1.5 shadow-md active:scale-95 cursor-pointer"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                <span>Submit Proof &amp; Complete Duty</span>
+                <span>Submit {phase} Photo</span>
               </button>
             </div>
           </div>
         ) : (
           <div className="flex flex-col gap-2">
-            {streamActive && (
+            {streamActive ? (
               <button
                 type="button"
                 onClick={handleSnapFromVideo}
                 className="min-h-[52px] w-full px-4 rounded-2xl bg-lpu-orange text-light-on-primary-container font-label text-base font-extrabold inline-flex items-center justify-center gap-2 shadow-md active:bg-terracotta active:scale-95 cursor-pointer"
               >
                 <Camera className="w-5 h-5" />
-                <span>Snap Photo</span>
+                <span>Snap {phase} Photo</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={startRearCamera}
+                className="min-h-[52px] w-full px-4 rounded-2xl bg-lpu-orange text-light-on-primary-container font-label text-base font-extrabold inline-flex items-center justify-center gap-2 shadow-md active:scale-95 cursor-pointer"
+              >
+                <Camera className="w-5 h-5" />
+                <span>Retry Live Camera</span>
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className={`min-h-[46px] w-full px-4 rounded-xl font-label text-xs font-bold inline-flex items-center justify-center gap-2 border cursor-pointer ${
-                streamActive
-                  ? 'bg-light-surface-container text-light-on-surface border-light-outline-variant'
-                  : 'bg-lpu-orange text-light-on-primary-container border-lpu-orange font-extrabold'
-              }`}
-            >
-              <ImagePlus className="w-4 h-4" />
-              <span>{streamActive ? 'Or Use Device Camera / Upload Photo' : 'Open Device Camera / Upload Photo'}</span>
-            </button>
           </div>
         )}
       </div>

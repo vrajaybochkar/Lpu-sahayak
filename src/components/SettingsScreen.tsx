@@ -24,7 +24,7 @@ export const SettingsScreen: React.FC = () => {
   const {
     workerProfile,
     activeAssignedZone,
-    resetWorkerOnboarding,
+    logoutToRegistration,
     currentLang,
     selectLanguage,
     speechSpeed,
@@ -242,7 +242,7 @@ export const SettingsScreen: React.FC = () => {
                   type="button"
                   onClick={() => {
                     setConfirmReset(false);
-                    resetWorkerOnboarding();
+                    logoutToRegistration();
                   }}
                   className="min-h-[38px] rounded-xl bg-light-error text-white font-label text-xs font-bold cursor-pointer"
                 >

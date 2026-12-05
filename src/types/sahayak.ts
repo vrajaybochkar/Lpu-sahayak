@@ -1,4 +1,4 @@
-export type BottomTab = 'duty' | 'attendance' | 'salary' | 'happenings';
+export type BottomTab = 'duty' | 'attendance' | 'happenings';
 export type DrawerRoute = 'relief' | 'feedback' | 'settings';
 export type AppView = BottomTab | DrawerRoute;
 
@@ -13,21 +13,28 @@ export interface IndianLanguage {
 
 export type WorkerGender = 'female' | 'male';
 
+// Fixed, locked LPU operational role set
 export type StaffRole =
   | 'Housekeeping Staff'
+  | 'Chef'
+  | 'Mess Staff'
   | 'Security Guard'
-  | 'Chef / Mess Staff'
-  | 'Maintenance / Electrician'
+  | 'Maintenance'
   | 'Gardener / Grounds'
   | 'Other Worker';
 
 export interface WorkerProfile {
-  staffId: string;
+  staffId: string; // Strict 9-char alphanumeric: ^[A-Z0-9]{9}$ e.g. BH01MBV01
   name: string;
+  hostel: string;
   gender: WorkerGender;
   role: StaffRole;
   preferredLangCode: string;
   referenceFaceUrl: string;
+  eyeSnapshotUrl?: string;
+  faceDescriptor: number[]; // 128-float @vladmandic/face-api descriptor
+  eyeGeometry?: number[]; // Normalized eye landmark ratios + EAR
+  sequenceNumber: string; // 2-digit sequence preserved on hostel transfer
   registeredAtIST: string;
 }
 
@@ -40,6 +47,8 @@ export interface ResolvedWorkerSchedule {
   checkpoints: string[];
 }
 
+export type TaskApprovalStatus = 'pending' | 'submitted' | 'approved' | 'rejected';
+
 export interface TaskItem {
   id: string;
   scheduleId: string;
@@ -49,13 +58,38 @@ export interface TaskItem {
   shiftTime: string;
   zone: string;
   tagScanned: boolean;
-  photoProof: boolean;
-  needsTag: boolean;
-  needsPhoto: boolean;
+  nfcVerifiedAtIST?: string;
+  beforePhotoProof: boolean;
+  beforeProofImageUrl?: string;
+  beforeProofCapturedAtIST?: string;
+  afterPhotoProof: boolean;
+  afterProofImageUrl?: string;
+  afterProofCapturedAtIST?: string;
   done: boolean;
+  approvalStatus: TaskApprovalStatus;
+  wardenReviewNote?: string;
   btn: string;
-  proofImageUrl?: string;
-  proofCapturedAtIST?: string;
+}
+
+export interface SubmittedTaskApprovalItem {
+  id: string;
+  taskCode: string;
+  taskTitle: string;
+  workerId: string;
+  workerName: string;
+  workerRole: StaffRole;
+  hostel: string;
+  zone: string;
+  shiftTime: string;
+  nfcVerifiedAtIST: string;
+  beforePhotoUrl: string;
+  beforeCapturedAtIST: string;
+  afterPhotoUrl: string;
+  afterCapturedAtIST: string;
+  submittedAtIST: string;
+  status: 'Submitted for Warden Approval' | 'Approved' | 'Rejected';
+  reviewedAtIST?: string;
+  wardenNote?: string;
 }
 
 export interface AttendanceCheckInLog {
@@ -67,6 +101,7 @@ export interface AttendanceCheckInLog {
   dateKeyIST: string;
   dateLabelIST: string;
   timeIST: string;
+  checkOutTimeIST?: string;
   lat: number;
   lng: number;
   distanceMeters: number;
@@ -77,6 +112,7 @@ export interface SubmittedWorkProof {
   id: string;
   taskId: string;
   checkpointTitle: string;
+  phase: 'Before Work' | 'After Work';
   staffId: string;
   workerName: string;
   role: StaffRole;
@@ -110,6 +146,7 @@ export interface SupervisorAlert {
 export interface SubtitleState {
   nativeText: string;
   englishText: string;
+  hindiText?: string;
   langBcp47: string;
   isSpeaking: boolean;
 }
@@ -141,13 +178,23 @@ export interface FeedbackEntry {
   timestampIST: string;
 }
 
+export type VoiceIssueStatus = 'Submitted' | 'Seen by Warden' | 'In Progress' | 'Resolved';
+
 export interface VoiceTicket {
   id: number;
+  workerId: string;
+  workerName: string;
+  workerRole: StaffRole;
+  hostel: string;
   languageName: string;
   languageCode: string;
   nativeText: string;
+  hindiText: string;
   englishText: string;
+  audioUrl?: string;
+  status: VoiceIssueStatus;
   createdAtIST: string;
+  updatedAtIST?: string;
 }
 
 export interface ReliefRequestLog {
@@ -156,6 +203,31 @@ export interface ReliefRequestLog {
   workerName: string;
   zone: string;
   requestedAtIST: string;
+  status: 'Requested' | 'Approved' | 'Rejected';
+  reviewedAtIST?: string;
+  handoverConfirmed?: boolean;
+  handoverBuddyName?: string;
   confirmedAtIST?: string;
-  status: 'Requested' | 'Handover Confirmed';
+}
+
+export type StudentComplaintStatus =
+  | 'Pending Warden Review'
+  | 'Assigned to Worker'
+  | 'Resolved by Worker';
+
+export interface StudentComplaint {
+  id: string;
+  studentName: string;
+  studentRegNo: string;
+  hostel: string;
+  roomOrArea: string;
+  category: StaffRole;
+  description: string;
+  createdAtIST: string;
+  status: StudentComplaintStatus;
+  assignedRole?: StaffRole;
+  assignedHostel?: string;
+  assignedWorkerId?: string;
+  wardenNote?: string;
+  resolvedAtIST?: string;
 }

@@ -105,11 +105,21 @@ export interface RecognitionHandle {
   stop: () => void;
 }
 
+interface SpeechResultAlternative {
+  transcript: string;
+}
+
+interface SpeechResultItem {
+  isFinal?: boolean;
+  length: number;
+  [index: number]: SpeechResultAlternative;
+}
+
 interface BrowserSpeechRecognition {
   lang: string;
   interimResults: boolean;
   maxAlternatives: number;
-  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onresult: ((event: { results: ArrayLike<SpeechResultItem> }) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
   start: () => void;
@@ -129,7 +139,8 @@ export function startSpeechRecognition(
   bcp47: string,
   onTranscript: (transcript: string) => void,
   onError: (reason: string) => void,
-  onDone: () => void
+  onDone: () => void,
+  onInterim?: (interimTranscript: string) => void
 ): RecognitionHandle | null {
   if (typeof window === 'undefined') {
     onError('Speech recognition unavailable');
@@ -150,16 +161,32 @@ export function startSpeechRecognition(
   try {
     const recognition = new RecognitionCtor();
     recognition.lang = bcp47 || 'hi-IN';
-    recognition.interimResults = false;
+    recognition.interimResults = Boolean(onInterim);
     recognition.maxAlternatives = 1;
 
-    let gotResult = false;
-
     recognition.onresult = (event) => {
-      gotResult = true;
-      const transcript = event.results?.[0]?.[0]?.transcript?.trim() || '';
-      if (transcript) {
-        onTranscript(transcript);
+      const results = event.results;
+      if (!results || results.length === 0) return;
+
+      let combined = '';
+      let hasFinal = false;
+      for (let i = 0; i < results.length; i += 1) {
+        const item = results[i];
+        const part = item?.[0]?.transcript?.trim() || '';
+        if (part) {
+          combined = combined ? `${combined} ${part}` : part;
+        }
+        if (item?.isFinal) {
+          hasFinal = true;
+        }
+      }
+
+      if (!combined) return;
+
+      if (hasFinal || !onInterim) {
+        onTranscript(combined);
+      } else {
+        onInterim(combined);
       }
     };
 
@@ -168,11 +195,7 @@ export function startSpeechRecognition(
     };
 
     recognition.onend = () => {
-      if (!gotResult) {
-        onDone();
-      } else {
-        onDone();
-      }
+      onDone();
     };
 
     recognition.start();

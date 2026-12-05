@@ -19,7 +19,8 @@ export const HamburgerDrawer: React.FC = () => {
     activeAssignedZone,
     todayCheckIn,
     openDrawerRoute,
-    logout,
+    completeDailyCheckOut,
+    logoutToRegistration,
   } = useCampus();
 
   if (!isMenuDrawerOpen || !workerProfile) return null;
@@ -35,7 +36,7 @@ export const HamburgerDrawer: React.FC = () => {
       }}
     >
       <div className="w-full max-w-[430px] h-full flex">
-        <aside className="w-[300px] max-w-[85%] h-full bg-white shadow-2xl flex flex-col justify-between border-r border-light-outline-variant">
+        <aside className="w-[305px] max-w-[85%] h-full bg-white shadow-2xl flex flex-col justify-between border-r border-light-outline-variant overflow-y-auto">
           <div>
             {/* Enrolled Worker Identity Header */}
             <div className="bg-light-inverse-surface text-light-inverse-on-surface p-5 flex flex-col gap-3">
@@ -65,11 +66,21 @@ export const HamburgerDrawer: React.FC = () => {
                     {workerProfile.name}
                   </p>
                   <p className="font-label text-xs text-dark-on-surface-variant truncate">
-                    {workerProfile.role} · {activeAssignedZone || 'Assigned by Warden'}
+                    {workerProfile.role} · {workerProfile.hostel}
                   </p>
+                  {activeAssignedZone && (
+                    <p className="font-label text-[11px] text-orange-300 truncate">
+                      {activeAssignedZone}
+                    </p>
+                  )}
                 </div>
               </div>
-              {todayCheckIn ? (
+              {todayCheckIn?.checkOutTimeIST ? (
+                <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-300">
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Checked Out · {todayCheckIn.checkOutTimeIST}</span>
+                </div>
+              ) : todayCheckIn ? (
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span className="truncate">Checked In · {todayCheckIn.timeIST}</span>
@@ -82,12 +93,12 @@ export const HamburgerDrawer: React.FC = () => {
               )}
             </div>
 
-            {/* Dedicated Sub-Screen Routes */}
-            <nav aria-label="Menu routes" className="p-3 flex flex-col gap-1.5">
+            {/* Dedicated Worker Sub-Screen Routes */}
+            <nav aria-label="Menu routes" className="p-3 flex flex-col gap-1">
               <button
                 type="button"
                 onClick={() => openDrawerRoute('relief')}
-                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+                className="min-h-[48px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
                   <ShieldAlert className="w-5 h-5 text-lpu-orange" />
@@ -99,7 +110,7 @@ export const HamburgerDrawer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openDrawerRoute('feedback')}
-                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+                className="min-h-[48px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
                   <MessageSquareHeart className="w-5 h-5 text-lpu-orange" />
@@ -111,11 +122,27 @@ export const HamburgerDrawer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => openDrawerRoute('settings')}
-                className="min-h-[52px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+                className="min-h-[48px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
               >
                 <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
                   <Settings className="w-5 h-5 text-lpu-orange" />
                   <span>Voice &amp; App Settings</span>
+                </span>
+                <ChevronRight className="w-4 h-4 text-light-on-surface-variant" />
+              </button>
+
+              <div className="my-1 border-t border-light-outline-variant" />
+
+              <button
+                type="button"
+                onClick={completeDailyCheckOut}
+                className="min-h-[48px] w-full px-3.5 rounded-xl hover:bg-apricot-mist text-left flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="flex items-center gap-3 font-label text-sm font-bold text-light-on-surface">
+                  <LogOut className="w-5 h-5 text-lpu-orange" />
+                  <span>
+                    {todayCheckIn?.checkOutTimeIST ? 'Daily Check-Out ✓' : 'Daily Check-Out'}
+                  </span>
                 </span>
                 <ChevronRight className="w-4 h-4 text-light-on-surface-variant" />
               </button>
@@ -125,11 +152,11 @@ export const HamburgerDrawer: React.FC = () => {
           <div className="p-4 border-t border-light-outline-variant">
             <button
               type="button"
-              onClick={logout}
+              onClick={logoutToRegistration}
               className="min-h-[48px] w-full px-4 rounded-xl bg-light-error-container text-light-on-error-container font-label text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
-              <span>Daily Check-In / Lock</span>
+              <span>Logout / Transfer Hostel</span>
             </button>
           </div>
         </aside>

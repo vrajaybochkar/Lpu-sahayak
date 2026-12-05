@@ -1,14 +1,15 @@
 import React from 'react';
-import { BellRing, CheckCheck, Volume2, X } from 'lucide-react';
+import { CheckCheck, Mic, Volume2, X } from 'lucide-react';
 import { useCampus } from '../context/CampusContext';
 
 export const NotificationDrawer: React.FC = () => {
   const {
     isNotifDrawerOpen,
     setIsNotifDrawerOpen,
+    workerProfile,
     alerts,
+    voiceTickets,
     unreadAlertCount,
-    triggerPushAlert,
     replayAlertVoice,
     markAllAlertsRead,
     currentLang,
@@ -16,11 +17,15 @@ export const NotificationDrawer: React.FC = () => {
 
   if (!isNotifDrawerOpen) return null;
 
+  const myTickets = workerProfile
+    ? voiceTickets.filter((t) => t.workerId === workerProfile.staffId)
+    : voiceTickets;
+
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Supervisor notifications"
+      aria-label="Supervisor messages and issue status"
       className="fixed inset-0 z-50 flex items-end sm:items-start justify-center bg-dark-surface-container-lowest/75 backdrop-blur-xs"
       onClick={(e) => {
         if (e.target === e.currentTarget) setIsNotifDrawerOpen(false);
@@ -34,7 +39,9 @@ export const NotificationDrawer: React.FC = () => {
               Supervisor Alerts ({alerts.length})
             </h2>
             <p className="font-label text-xs text-light-on-surface-variant">
-              {unreadAlertCount > 0 ? `${unreadAlertCount} unread broadcast(s)` : 'All alerts read'}
+              {unreadAlertCount > 0
+                ? `${unreadAlertCount} unread supervisor message(s)`
+                : 'Messages from Supervisor & Warden issue updates'}
             </p>
           </div>
 
@@ -60,71 +67,109 @@ export const NotificationDrawer: React.FC = () => {
           </div>
         </div>
 
-        {/* Live Demo Trigger */}
-        <button
-          type="button"
-          onClick={triggerPushAlert}
-          className="min-h-[44px] w-full px-4 rounded-xl bg-apricot-mist border border-lpu-orange/50 text-light-primary font-label text-xs font-extrabold inline-flex items-center justify-center gap-2 active:scale-95 cursor-pointer"
-        >
-          <BellRing className="w-4 h-4" />
-          <span>Test Push Alert (Chime + {currentLang.native} Voice)</span>
-        </button>
-
-        {/* Chronological Alert Log */}
-        <div className="flex flex-col gap-2.5 overflow-y-auto pr-0.5">
-          {alerts.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-light-outline-variant bg-light-surface-container-low p-5 text-center">
-              <p className="font-body text-xs text-light-on-surface-variant">
-                No supervisor alerts or broadcasts yet. Tap &ldquo;Test Push Alert&rdquo; above to
-                preview voice alerts.
-              </p>
-            </div>
-          ) : (
-            alerts.map((alert) => {
-            const nativeLine =
-              alert.translations[currentLang.code] || alert.translations.hi || alert.englishText;
-            return (
-              <article
-                key={alert.id}
-                className={`rounded-2xl border p-3.5 flex flex-col gap-2 ${
-                  alert.read
-                    ? 'bg-light-surface-container-low border-light-outline-variant'
-                    : 'bg-apricot-mist/50 border-lpu-orange/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[11px] font-bold text-light-primary uppercase">
-                    {alert.title}
-                  </span>
-                  <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                    {alert.timestampIST}
-                  </span>
-                </div>
-
-                <p className="font-body text-xs font-bold text-light-on-surface leading-snug">
-                  {alert.englishText}
+        {/* Chronological Supervisor Messages + Mic Issue Statuses */}
+        <div className="flex flex-col gap-3 overflow-y-auto pr-0.5">
+          {/* Supervisor Messages Section */}
+          <div className="flex flex-col gap-2">
+            {alerts.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-light-outline-variant bg-light-surface-container-low p-4 text-center">
+                <p className="font-body text-xs text-light-on-surface-variant">
+                  No messages from your Supervisor yet.
                 </p>
-                <p className="font-body text-xs text-light-on-surface-variant leading-snug">
-                  {nativeLine}
-                </p>
-
-                <div className="flex items-center justify-between pt-1">
-                  <span className="font-label text-[11px] font-semibold text-light-on-surface-variant">
-                    {alert.read ? 'Heard / Read' : 'New Broadcast'}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => replayAlertVoice(alert)}
-                    className="min-h-[34px] px-3 rounded-full bg-light-primary text-white font-label text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+              </div>
+            ) : (
+              alerts.map((alert) => {
+                const nativeLine =
+                  alert.translations[currentLang.code] || alert.translations.hi || alert.englishText;
+                return (
+                  <article
+                    key={alert.id}
+                    className={`rounded-2xl border p-3.5 flex flex-col gap-2 ${
+                      alert.read
+                        ? 'bg-light-surface-container-low border-light-outline-variant'
+                        : 'bg-apricot-mist/50 border-lpu-orange/50'
+                    }`}
                   >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Listen</span>
-                  </button>
-                </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-bold text-light-primary uppercase">
+                        {alert.title}
+                      </span>
+                      <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                        {alert.timestampIST}
+                      </span>
+                    </div>
+
+                    <p className="font-body text-xs font-bold text-light-on-surface leading-snug">
+                      {alert.englishText}
+                    </p>
+                    <p className="font-body text-xs text-light-on-surface-variant leading-snug">
+                      {nativeLine}
+                    </p>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="font-label text-[11px] font-semibold text-light-on-surface-variant">
+                        {alert.read ? 'Heard / Read' : 'New Message'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => replayAlertVoice(alert)}
+                        className="min-h-[34px] px-3 rounded-full bg-light-primary text-white font-label text-xs font-bold inline-flex items-center gap-1.5 active:scale-95 cursor-pointer"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                        <span>Listen</span>
+                      </button>
+                    </div>
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          {/* Worker Mic-Raised Issues (Warden Status Tracker) */}
+          <section className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant">
+            <div className="flex items-center gap-1.5">
+              <Mic className="w-3.5 h-3.5 text-lpu-orange" />
+              <h3 className="font-title text-xs font-extrabold text-light-on-surface uppercase tracking-wide">
+                My Voice Issues Sent to Warden ({myTickets.length})
+              </h3>
+            </div>
+
+            {myTickets.length === 0 ? (
+              <p className="font-body text-xs text-light-on-surface-variant px-1">
+                No issues raised from mic yet.
+              </p>
+            ) : (
+              myTickets.map((t) => (
+                <article
+                  key={t.id}
+                  className="rounded-xl border border-light-outline-variant bg-light-surface-container-low p-3 flex flex-col gap-1"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-bold text-light-primary">
+                      Issue #{t.id} · {t.updatedAtIST || t.createdAtIST}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-full font-label text-[10px] font-bold ${
+                        t.status === 'Resolved'
+                          ? 'bg-success-container text-on-success-container'
+                          : t.status === 'In Progress' || t.status === 'Seen by Warden'
+                          ? 'bg-apricot-mist text-light-primary'
+                          : 'bg-warning-container text-on-warning-container'
+                      }`}
+                    >
+                      {t.status}
+                    </span>
+                  </div>
+                  <p className="font-body text-xs text-light-on-surface">
+                    <strong className="text-light-primary">HI:</strong> {t.hindiText}
+                  </p>
+                  <p className="font-body text-xs text-light-on-surface-variant">
+                    <strong className="text-light-on-surface">EN:</strong> {t.englishText}
+                  </p>
                 </article>
-              );
-            })
-          )}
+              ))
+            )}
+          </section>
         </div>
       </div>
     </div>

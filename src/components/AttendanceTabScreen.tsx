@@ -41,7 +41,9 @@ export const AttendanceTabScreen: React.FC = () => {
               {workerProfile.name} · {todayCheckIn.assignedZone}
             </p>
             <p className="font-mono text-[11px] text-on-success-container/90 tabular-nums mt-0.5">
-              {todayCheckIn.timeIST} · {todayCheckIn.distanceMeters.toLocaleString('en-IN')}m from Main Gate
+              In: {todayCheckIn.timeIST}
+              {todayCheckIn.checkOutTimeIST ? ` · Out: ${todayCheckIn.checkOutTimeIST}` : ''} ·{' '}
+              {todayCheckIn.distanceMeters.toLocaleString('en-IN')}m from Main Gate
             </p>
           </div>
           <CheckCircle2 className="w-6 h-6 text-on-success-container shrink-0" />
@@ -139,10 +141,11 @@ export const AttendanceTabScreen: React.FC = () => {
                   )}
                   <div className="min-w-0">
                     <p className="font-title text-xs font-bold text-light-on-surface truncate">
-                      {log.dateLabelIST} · Present
+                      {log.dateLabelIST} · {log.checkOutTimeIST ? 'Checked In & Out' : 'Present'}
                     </p>
                     <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums truncate">
-                      {log.timeIST}
+                      In: {log.timeIST}
+                      {log.checkOutTimeIST ? ` · Out: ${log.checkOutTimeIST}` : ''}
                     </p>
                     <p className="font-label text-[11px] text-light-on-surface-variant inline-flex items-center gap-1 truncate">
                       <MapPin className="w-3 h-3 text-lpu-orange shrink-0" />
@@ -153,7 +156,7 @@ export const AttendanceTabScreen: React.FC = () => {
                   </div>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[11px] font-bold shrink-0">
-                  Verified
+                  {log.checkOutTimeIST ? 'Completed' : 'Verified'}
                 </span>
               </article>
             ))}
